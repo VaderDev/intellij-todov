@@ -21,14 +21,14 @@ data class MarkerSpec(
     companion object {
         fun defaults(): List<MarkerSpec> = listOf(
             MarkerSpec(MarkerKind.CONFLICT, "", "C", 0xB000B0),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "!!!", "!", 0xE53935),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "???", "?", 0xFB8C00),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<", 0xFDD835),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "!!!", "!", 0xD8573C),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "???", "?", 0xFDD835),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<", 0xC0CA33),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P1", "P1", 0x1565C0),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P2", "P2", 0x1E88E5),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P3", "P3", 0x42A5F5),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P4", "P4", 0x90A4AE),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P5", "P5", 0xB0BEC5),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P4", "P4", 0x69A5D2),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P5", "P5", 0x90A4AE),
         )
     }
 }
