@@ -11,7 +11,8 @@ object TodoSorter {
      * Sorts by [TodoEntry.markerIndex], then by [secondary].
      * [editTime] supplies blame results. [shuffleSeed] fixes the RANDOM order: the same seed gives the same order.
      * [nowMillis] is the time that [LineEditTime.Uncommitted] sorts as.
-     * EDIT_TIME sorts put Loading and Unavailable entries after the timed entries of the same marker.
+     * Only the EDIT_TIME sorts call [editTime], because it can start a VCS blame.
+     * They put Loading and Unavailable entries after the timed entries of the same marker.
      */
     fun sort(
         entries: List<TodoEntry>,

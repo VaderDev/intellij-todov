@@ -119,6 +119,14 @@ class TodoSorterTest {
         assertTrue("new entries all landed at $positions", positions.size > 1)
     }
 
+    @Test
+    fun `file line and random never ask for edit times`() {
+        val entries = listOf(entry(4, fileA, 1), entry(1, fileB, 2))
+        for (secondary in listOf(SecondarySort.FILE_LINE, SecondarySort.RANDOM)) {
+            TodoSorter.sort(entries, secondary, { throw AssertionError("editTime called for $secondary") }, 0, NOW)
+        }
+    }
+
     private companion object {
         const val NOW = 1_000_000L
     }
