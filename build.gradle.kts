@@ -9,6 +9,9 @@ plugins {
 group = "todov"
 version = "0.1.0"
 
+// scripts/sandbox-gradlew.sh sets it, so a host build in the same checkout keeps the default directory.
+providers.gradleProperty("todov.buildDir").orNull?.let { layout.buildDirectory.set(file(it)) }
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
