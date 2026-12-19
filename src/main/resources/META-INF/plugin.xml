@@ -1,0 +1,20 @@
+<idea-plugin>
+    <id>todov</id>
+    <name>TODO V</name>
+    <vendor>TODO V</vendor>
+    <description><![CDATA[
+        <p>A TODO tool window that sorts items by a configurable marker order.</p>
+        <p>Git conflict markers come first. Inside each marker, items sort by file and line,
+        by the last VCS change of the line, or in a stable random order.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="TODO V" anchor="bottom" icon="AllIcons.Toolwindows.ToolWindowTodo"
+                    factoryClass="todov.ui.TodoVToolWindowFactory"/>
+        <applicationConfigurable id="todov.settings" parentId="tools" displayName="TODO V"
+                                 instance="todov.settings.TodoVConfigurable"/>
+    </extensions>
+</idea-plugin>
