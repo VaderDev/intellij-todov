@@ -133,6 +133,14 @@ class TodoCollectorTest : BasePlatformTestCase() {
         assertEquals(setOf("0:C:new"), collect().describe(file))
     }
 
+    fun `test finds a conflict in a file added after the first search`() {
+        assertEquals(emptyList<TodoEntry>(), collect().filter { it.marker?.kind == MarkerKind.CONFLICT })
+
+        val file = myFixture.addFileToProject("late.cpp", "int a;\n<<<<<<< HEAD\nint b;\n").virtualFile
+
+        assertEquals(setOf("1:C:HEAD"), collect().describe(file))
+    }
+
     private fun VirtualFile.findDocumentText(): String = FileDocumentManager.getInstance().getDocument(this)!!.text
 
     private companion object {

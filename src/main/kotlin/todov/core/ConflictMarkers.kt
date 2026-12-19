@@ -24,6 +24,8 @@ object ConflictMarkers {
         return result
     }
 
+    fun containsAny(text: CharSequence): Boolean = nextMarkerLine(text, 0) >= 0
+
     /** Offset of the next line start at or after [from] that begins with [START_MARKER], or -1. */
     private fun nextMarkerLine(text: CharSequence, from: Int): Int {
         var candidate = text.indexOf(START_MARKER, from)

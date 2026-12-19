@@ -1,6 +1,8 @@
 package todov.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import todov.core.ConflictMarkers.ConflictLine
 
@@ -27,5 +29,11 @@ class ConflictMarkersTest {
     @Test
     fun `a longer marker run still counts once`() {
         assertEquals(listOf(ConflictLine(0, 0, "x")), ConflictMarkers.find("<<<<<<<<<< x"))
+    }
+
+    @Test
+    fun `containsAny follows the same line start rule`() {
+        assertTrue(ConflictMarkers.containsAny("a\n<<<<<<< HEAD\n"))
+        assertFalse(ConflictMarkers.containsAny("x <<<<<<< HEAD\n<<<<<< six\n"))
     }
 }

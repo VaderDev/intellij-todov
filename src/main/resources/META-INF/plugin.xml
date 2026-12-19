@@ -16,5 +16,6 @@
                     factoryClass="todov.ui.TodoVToolWindowFactory"/>
         <applicationConfigurable id="todov.settings" parentId="tools" displayName="TODO V"
                                  instance="todov.settings.TodoVConfigurable"/>
+        <fileBasedIndex implementation="todov.core.ConflictFileIndex"/>
     </extensions>
 </idea-plugin>

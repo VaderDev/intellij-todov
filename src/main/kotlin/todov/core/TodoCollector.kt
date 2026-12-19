@@ -7,11 +7,9 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.PsiTodoSearchHelper
@@ -22,16 +20,10 @@ import todov.model.MarkerKind
 import todov.model.MarkerSpec
 import todov.model.TodoEntry
 import java.util.concurrent.Callable
-import java.util.concurrent.ConcurrentHashMap
 
 /** Finds TODO items and Git conflict blocks. */
 @Service(Service.Level.PROJECT)
 class TodoCollector(private val project: Project) {
-    private class ScannedFile(val modificationStamp: Long, val conflicts: List<ConflictMarkers.ConflictLine>)
-
-    /** Conflict lines per file, valid while the file or document keeps its modification stamp. */
-    private val conflictCache = ConcurrentHashMap<VirtualFile, ScannedFile>()
-
     /**
      * Returns one entry per TODO item and per conflict block in [scope], unsorted.
      * [markers] is the marker order that sets [TodoEntry.markerIndex].
@@ -39,7 +31,7 @@ class TodoCollector(private val project: Project) {
      *
      * TODO items come from the platform TODO index. In dumb mode the call waits for smart mode, so the list
      * never shows a partial set of TODO items as complete.
-     * Conflict blocks need no index. When [markers] has no CONFLICT marker, the conflict search is off.
+     * When [markers] has no CONFLICT marker, the conflict search is off.
      * A line that is both a conflict start and a TODO item gives only the conflict entry.
      */
     fun collect(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
@@ -108,57 +100,32 @@ class TodoCollector(private val project: Project) {
     }
 
     /**
-     * Conflict lines are not comments, so the TODO index misses them. The word and trigram indexes skip
-     * non-identifier characters, so no platform index knows `<<<<<<<`, and Find in Files would read every file too.
-     * This search reads each file in scope once and caches the result by modification stamp.
-     * Later calls read only the files that changed.
+     * Conflict lines are not comments, so the TODO index misses them. [ConflictFileIndex] finds the files,
+     * so the search reads only files that have a conflict.
      */
     private fun collectConflicts(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
         val conflictIndex = markers.indexOfFirst { it.kind == MarkerKind.CONFLICT }
         if (conflictIndex < 0) return emptyList()
         val marker = markers[conflictIndex]
-        val files = ReadAction.nonBlocking(Callable { scannableFiles(scope) }).executeSynchronously()
-        val result = mutableListOf<TodoEntry>()
-        for (file in files) {
+        val files = ReadAction.nonBlocking(Callable { candidateFiles(scope) }).inSmartMode(project).executeSynchronously()
+        return files.flatMap { file ->
             ProgressManager.checkCanceled()
-            conflictsIn(file).mapTo(result) { TodoEntry(file, it.line, it.offset, conflictIndex, marker, it.label) }
+            ReadAction.nonBlocking(Callable { conflictsIn(file) }).executeSynchronously()
+                .map { TodoEntry(file, it.line, it.offset, conflictIndex, marker, it.label) }
         }
-        conflictCache.keys.removeIf { !it.isValid }
-        return result
     }
 
-    private fun scannableFiles(scope: SearchScope): List<VirtualFile> {
-        fun isScannable(file: VirtualFile) = file.isValid && !file.isDirectory && !file.fileType.isBinary &&
-            !SingleRootFileViewProvider.isTooLargeForIntelligence(file)
-
-        return when (scope) {
-            is LocalSearchScope -> scope.virtualFiles.filter(::isScannable)
-            is GlobalSearchScope -> {
-                val result = mutableListOf<VirtualFile>()
-                ProjectFileIndex.getInstance(project).iterateContent { file ->
-                    ProgressManager.checkCanceled()
-                    if (scope.contains(file) && isScannable(file)) result += file
-                    true
-                }
-                result
-            }
-            else -> emptyList()
-        }
+    private fun candidateFiles(scope: SearchScope): Collection<VirtualFile> = when (scope) {
+        is GlobalSearchScope -> ConflictFileIndex.filesWithConflicts(scope)
+        // A local scope holds a few files, so reading them all is cheap.
+        is LocalSearchScope -> scope.virtualFiles.filter { it.isValid && !it.isDirectory && !it.fileType.isBinary }
+        else -> emptyList()
     }
 
     private fun conflictsIn(file: VirtualFile): List<ConflictMarkers.ConflictLine> {
+        if (!file.isValid) return emptyList()
         // A loaded document can hold unsaved changes, so it wins over the file content.
         val document = FileDocumentManager.getInstance().getCachedDocument(file)
-        val stamp = document?.modificationStamp ?: file.modificationStamp
-        conflictCache[file]?.takeIf { it.modificationStamp == stamp }?.let { return it.conflicts }
-        // The stamp is read before the text, so a change in between only causes one more scan on the next call.
-        val text = if (document != null) {
-            ReadAction.compute<CharSequence, RuntimeException> { document.immutableCharSequence }
-        } else {
-            LoadTextUtil.loadText(file)
-        }
-        val conflicts = ConflictMarkers.find(text)
-        conflictCache[file] = ScannedFile(stamp, conflicts)
-        return conflicts
+        return ConflictMarkers.find(document?.immutableCharSequence ?: LoadTextUtil.loadText(file))
     }
 }
