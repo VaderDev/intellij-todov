@@ -33,9 +33,13 @@ object CellText {
     }
 }
 
-/** Columns of the TODO V table. Each column value is the [TodoEntry]; the renderers pick what they show. */
-enum class TodoVColumn(val title: String) {
-    PRIO("Prio"),
+/**
+ * Columns of the TODO V table. Each column value is the [TodoEntry]; the renderers pick what they show.
+ * [tooltip] is the header tooltip, or null for none.
+ */
+enum class TodoVColumn(val title: String, val tooltip: String? = null) {
+    // No header text on purpose: the column is only as wide as the badge and the widest label.
+    PRIO("", "Prio"),
     TEXT("Text"),
     LOCATION("Location"),
     LAST_CHANGE("Last change");
@@ -49,6 +53,8 @@ enum class TodoVColumn(val title: String) {
             val columns = entries.map { column ->
                 object : ColumnInfo<TodoEntry, TodoEntry>(column.title) {
                     override fun valueOf(item: TodoEntry): TodoEntry = item
+
+                    override fun getTooltipText(): String? = column.tooltip
                 }
             }
             return ListTableModel<TodoEntry>(*columns.toTypedArray()).apply { isSortable = false }

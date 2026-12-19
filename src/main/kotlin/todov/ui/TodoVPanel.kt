@@ -138,8 +138,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     /** Fixed width that fits the badge and the longest marker label. */
     private fun updatePrioColumnWidth() {
         val metrics = table.getFontMetrics(table.font)
-        val labels = TodoVSettings.getInstance().markers.map { it.label } + TodoVColumn.PRIO.title
-        val textWidth = labels.maxOf { metrics.stringWidth(it) }
+        val textWidth = TodoVSettings.getInstance().markers.maxOf { metrics.stringWidth(it.label) }
         val width = MarkerBadgeIcon.of(0).iconWidth + textWidth + JBUI.scale(PRIO_PADDING)
         columnOf(TodoVColumn.PRIO).apply {
             minWidth = width
