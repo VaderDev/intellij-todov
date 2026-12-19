@@ -57,7 +57,7 @@ internal class ReshuffleAction(
 
     override fun update(e: AnActionEvent) {
         e.presentation.putClientProperty(ActionUtil.SHOW_TEXT_IN_TOOLBAR, true)
-        e.presentation.isEnabled = viewState.secondarySort == SecondarySort.RANDOM
+        e.presentation.isEnabledAndVisible = viewState.secondarySort == SecondarySort.RANDOM
     }
 
     override fun actionPerformed(e: AnActionEvent) {
