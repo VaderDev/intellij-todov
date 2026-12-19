@@ -29,29 +29,41 @@ class MarkerPatternsTest {
         assertEquals("", MarkerPatterns.literalOf(".*"))
     }
 
+    private val defaults = MarkerSpec.defaults()
+
+    private fun labelOf(text: String, ignoreCase: Boolean = false): String? =
+        defaults.getOrNull(MarkerPatterns.indexOf(defaults, text, ignoreCase))?.label
+
     @Test
-    fun `matches by literal and honors case sensitivity`() {
-        assertTrue(MarkerPatterns.matches(marker("TODO P1"), "\\bTODO P1\\b.*", caseSensitive = true))
-        assertFalse(MarkerPatterns.matches(marker("todo p1"), "\\bTODO P1\\b.*", caseSensitive = true))
-        assertTrue(MarkerPatterns.matches(marker("todo p1"), "\\bTODO P1\\b.*", caseSensitive = false))
-        assertFalse(MarkerPatterns.matches(marker("TODO P1"), "\\bTODO P11\\b.*", caseSensitive = true))
-        assertTrue(MarkerPatterns.matches(marker("!!!"), "\\!\\!\\!.*", caseSensitive = true))
-        assertFalse(MarkerPatterns.matches(marker(""), ".*", caseSensitive = true))
+    fun `index of picks the marker whose literal starts the text`() {
+        assertEquals("P1", labelOf("TODO P1: fix"))
+        assertEquals("P2", labelOf("TODO P2"))
+        assertEquals("!", labelOf("!!!crash"))
+        assertEquals("<", labelOf("<<<< HEAD"))
+        assertEquals(null, labelOf("TODO P10 later"))
+        assertEquals(null, labelOf("TODO fix"))
+        assertEquals(null, labelOf("fix TODO P1"))
     }
 
     @Test
-    fun `conflict markers never match a TODO pattern`() {
-        assertFalse(MarkerPatterns.matches(MarkerSpec(MarkerKind.CONFLICT, "", "C", 0), ".*", caseSensitive = false))
+    fun `index of honors case and prefers the longest literal`() {
+        assertEquals(null, labelOf("todo p1: fix", ignoreCase = false))
+        assertEquals("P1", labelOf("todo p1: fix", ignoreCase = true))
+        val markers = listOf(marker("TODO"), marker("TODO P1"), marker("TODO P1 A"))
+        assertEquals(1, MarkerPatterns.indexOf(markers, "TODO P1 B", ignoreCase = false))
+        assertEquals(2, MarkerPatterns.indexOf(markers, "TODO P1 A", ignoreCase = false))
+        assertEquals(0, MarkerPatterns.indexOf(markers, "TODO x", ignoreCase = false))
+        assertEquals(-1, MarkerPatterns.indexOf(listOf(MarkerSpec(MarkerKind.CONFLICT, "", "C", 0), marker("")), "x", false))
     }
 
     @Test
     fun `strip marker removes the literal and the separators after it`() {
-        assertEquals("fix overflow", MarkerPatterns.stripMarker("TODO P1: fix overflow", "TODO P1", true))
-        assertEquals("tidy up", MarkerPatterns.stripMarker("TODO P2 - tidy up ", "TODO P2", true))
-        assertEquals("crash", MarkerPatterns.stripMarker("!!!crash", "!!!", true))
-        assertEquals("", MarkerPatterns.stripMarker("???", "???", true))
-        assertEquals("fix", MarkerPatterns.stripMarker("todo p1: fix", "TODO P1", false))
-        assertEquals("todo p1: fix", MarkerPatterns.stripMarker("todo p1: fix", "TODO P1", true))
-        assertEquals("a - b: c", MarkerPatterns.stripMarker("<<< a - b: c", "<<<", true))
+        assertEquals("fix overflow", MarkerPatterns.stripMarker("TODO P1: fix overflow", "TODO P1", false))
+        assertEquals("tidy up", MarkerPatterns.stripMarker("TODO P2 - tidy up ", "TODO P2", false))
+        assertEquals("crash", MarkerPatterns.stripMarker("!!!crash", "!!!", false))
+        assertEquals("", MarkerPatterns.stripMarker("???", "???", false))
+        assertEquals("fix", MarkerPatterns.stripMarker("todo p1: fix", "TODO P1", ignoreCase = true))
+        assertEquals("todo p1: fix", MarkerPatterns.stripMarker("todo p1: fix", "TODO P1", ignoreCase = false))
+        assertEquals("a - b: c", MarkerPatterns.stripMarker("<<< a - b: c", "<<<", false))
     }
 }

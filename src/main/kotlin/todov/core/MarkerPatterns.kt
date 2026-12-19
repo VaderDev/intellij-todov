@@ -4,7 +4,7 @@ import com.intellij.psi.search.TodoPattern
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 
-/** Links the marker literals of [MarkerSpec] to the regex strings of TODO patterns. */
+/** Links the marker literals of [MarkerSpec] to TODO texts and to the TODO patterns of Settings > Editor > TODO. */
 object MarkerPatterns {
     /**
      * Derives the marker literal from a TODO pattern string: `\bTODO P1\b.*` -> `TODO P1`, `\!\!\!.*` -> `!!!`.
@@ -37,28 +37,46 @@ object MarkerPatterns {
         }
     }
 
-    /** True when [marker] is a TODO_PATTERN marker whose literal is the literal of [patternString]. */
-    fun matches(marker: MarkerSpec, patternString: String, caseSensitive: Boolean): Boolean =
-        marker.kind == MarkerKind.TODO_PATTERN &&
-            marker.pattern.isNotEmpty() &&
-            marker.pattern.equals(literalOf(patternString), ignoreCase = !caseSensitive)
+    /**
+     * Position of the TODO_PATTERN marker in [markers] whose literal starts [text], or -1.
+     * The longest literal wins, so `TODO P1: x` gets "TODO P1" over "TODO".
+     * A literal that ends in a word character needs a word end after it: "TODO P1" does not match `TODO P10`.
+     */
+    fun indexOf(markers: List<MarkerSpec>, text: String, ignoreCase: Boolean): Int {
+        var bestIndex = -1
+        markers.forEachIndexed { index, marker ->
+            if (marker.kind == MarkerKind.TODO_PATTERN &&
+                startsWithMarker(text, marker.pattern, ignoreCase) &&
+                (bestIndex < 0 || marker.pattern.length > markers[bestIndex].pattern.length)
+            ) {
+                bestIndex = index
+            }
+        }
+        return bestIndex
+    }
 
-    fun matches(marker: MarkerSpec, pattern: TodoPattern): Boolean = matches(marker, pattern.patternString, pattern.isCaseSensitive)
+    private fun startsWithMarker(text: String, literal: String, ignoreCase: Boolean): Boolean {
+        if (literal.isEmpty() || !text.startsWith(literal, ignoreCase)) return false
+        return !isWordChar(literal.last()) || text.length == literal.length || !isWordChar(text[literal.length])
+    }
 
-    /** Position of the first marker in [markers] that matches [pattern], or -1. */
-    fun indexOf(markers: List<MarkerSpec>, pattern: TodoPattern): Int = markers.indexOfFirst { matches(it, pattern) }
+    private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
 
-    /** True when some registered TODO pattern in [patterns] matches [marker]. CONFLICT markers always match. */
+    /**
+     * True when some pattern in [patterns] finds the literal of [marker], so the TODO index has its items.
+     * `\btodo\b.*` without case sensitivity finds "TODO P1". CONFLICT markers do not need a pattern.
+     */
     fun isRegistered(marker: MarkerSpec, patterns: Array<TodoPattern>): Boolean =
-        marker.kind == MarkerKind.CONFLICT || patterns.any { matches(marker, it) }
+        marker.kind == MarkerKind.CONFLICT ||
+            marker.pattern.isNotEmpty() && patterns.any { it.pattern?.matcher(marker.pattern)?.lookingAt() == true }
 
     /**
      * Removes [literal] and the separators after it from the start of [text]: `TODO P1: fix overflow` -> `fix overflow`.
      * Returns the trimmed [text] when it does not start with [literal].
      */
-    fun stripMarker(text: String, literal: String, caseSensitive: Boolean): String {
+    fun stripMarker(text: String, literal: String, ignoreCase: Boolean): String {
         val trimmed = text.trim()
-        if (literal.isEmpty() || !trimmed.startsWith(literal, ignoreCase = !caseSensitive)) return trimmed
+        if (literal.isEmpty() || !trimmed.startsWith(literal, ignoreCase)) return trimmed
         return trimmed.substring(literal.length).trimStart { it == ':' || it == '-' || it.isWhitespace() }
     }
 }

@@ -1,6 +1,5 @@
 package todov.core
 
-import com.intellij.ide.todo.TodoConfiguration
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -15,7 +14,6 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.PsiTodoSearchHelper
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.TodoItem
-import com.intellij.psi.search.TodoPattern
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 import todov.model.TodoEntry
@@ -52,51 +50,35 @@ class TodoCollector(private val project: Project) {
             result
         }).inSmartMode(project).executeSynchronously()
 
-        val resolver = MarkerResolver(markers, TodoConfiguration.getInstance().todoPatterns)
         // One read action per file keeps each one short, so typing in the editor does not restart the whole search.
         return files.flatMap { file ->
-            ReadAction.nonBlocking(Callable { todosIn(file, resolver) })
+            ReadAction.nonBlocking(Callable { todosIn(file, markers) })
                 .inSmartMode(project)
                 .executeSynchronously()
         }
     }
 
-    private fun todosIn(file: VirtualFile, resolver: MarkerResolver): List<TodoEntry> {
+    private fun todosIn(file: VirtualFile, markers: List<MarkerSpec>): List<TodoEntry> {
         if (!file.isValid) return emptyList()
         val psiFile = PsiManager.getInstance(project).findFile(file) ?: return emptyList()
         val text = psiFile.viewProvider.contents
-        return PsiTodoSearchHelper.getInstance(project).findTodoItems(psiFile).map { resolver.toEntry(file, text, it) }
+        return PsiTodoSearchHelper.getInstance(project).findTodoItems(psiFile).map { toEntry(file, text, it, markers) }
     }
 
-    /** Maps TODO items to markers. One instance serves one [collect] call on one thread. */
-    private class MarkerResolver(private val markers: List<MarkerSpec>, private val registered: Array<TodoPattern>) {
-        private val markerIndexes = HashMap<TodoPattern, Int>()
-        private val specificFirst =
-            compareBy<TodoPattern>({ markerIndexOf(it) >= 0 }, { MarkerPatterns.literalOf(it.patternString).length })
-
-        private fun markerIndexOf(pattern: TodoPattern): Int =
-            markerIndexes.getOrPut(pattern) { MarkerPatterns.indexOf(markers, pattern) }
-
-        /**
-         * The platform reports one item per start offset, with the first pattern that matched there.
-         * "TODO P1: x" also matches `\btodo\b.*`, so the most specific registered pattern that matches [itemText] wins.
-         */
-        private fun patternOf(item: TodoItem, itemText: String): TodoPattern? =
-            registered.filter { it.pattern?.matcher(itemText)?.lookingAt() == true }.maxWithOrNull(specificFirst) ?: item.pattern
-
-        fun toEntry(file: VirtualFile, fileText: CharSequence, item: TodoItem): TodoEntry {
-            val offset = item.textRange.startOffset
-            val itemText = fileText.subSequence(offset, item.textRange.endOffset).toString().substringBefore('\n')
-            val line = StringUtil.offsetToLineNumber(fileText, offset)
-            val pattern = patternOf(item, itemText)
-            val markerIndex = if (pattern == null) -1 else markerIndexOf(pattern)
-            if (pattern == null || markerIndex < 0) {
-                return TodoEntry(file, line, offset, TodoEntry.UNMATCHED, null, itemText.trim())
-            }
-            val marker = markers[markerIndex]
-            val text = MarkerPatterns.stripMarker(itemText, marker.pattern, pattern.isCaseSensitive)
-            return TodoEntry(file, line, offset, markerIndex, marker, text)
-        }
+    /**
+     * Matches the marker literals against the item text, not against the TODO patterns.
+     * So `\btodo\b.*` alone gives "TODO P1: x" the marker "TODO P1".
+     * The case sensitivity of the pattern that found the item applies.
+     */
+    private fun toEntry(file: VirtualFile, fileText: CharSequence, item: TodoItem, markers: List<MarkerSpec>): TodoEntry {
+        val offset = item.textRange.startOffset
+        val itemText = fileText.subSequence(offset, item.textRange.endOffset).toString().substringBefore('\n').trim()
+        val line = StringUtil.offsetToLineNumber(fileText, offset)
+        val ignoreCase = item.pattern?.isCaseSensitive == false
+        val markerIndex = MarkerPatterns.indexOf(markers, itemText, ignoreCase)
+        if (markerIndex < 0) return TodoEntry(file, line, offset, TodoEntry.UNMATCHED, null, itemText)
+        val marker = markers[markerIndex]
+        return TodoEntry(file, line, offset, markerIndex, marker, MarkerPatterns.stripMarker(itemText, marker.pattern, ignoreCase))
     }
 
     /**

@@ -105,6 +105,24 @@ class TodoCollectorTest : BasePlatformTestCase() {
         assertEquals(TodoEntry.UNMATCHED, entries.single { it.file == notes && it.line == 5 }.markerIndex)
     }
 
+    fun `test finds TODO P markers through the plain todo pattern`() {
+        TodoConfiguration.getInstance().todoPatterns = arrayOf(pattern("\\btodo\\b.*", caseSensitive = false))
+        val file = myFixture.addFileToProject(
+            "plain.txt",
+            """
+            TODO P1: fix overflow
+            todo p2 - tidy up
+            TODO P10 no such marker
+            TODO plain
+            """.trimIndent(),
+        ).virtualFile
+
+        assertEquals(
+            setOf("0:P1:fix overflow", "1:P2:tidy up", "2:-:TODO P10 no such marker", "3:-:TODO plain"),
+            collect().describe(file),
+        )
+    }
+
     fun `test restricts results to the scope`() {
         val inside = myFixture.addFileToProject("inside.txt", "!!! inside\n<<<<<<< ours\n").virtualFile
         val outside = myFixture.addFileToProject("outside.txt", "!!! outside\n<<<<<<< theirs\n").virtualFile
