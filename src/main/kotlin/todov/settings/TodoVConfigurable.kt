@@ -19,7 +19,9 @@ import com.intellij.ui.TableUtil
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.dsl.builder.Align
+import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.layout.selectedValueIs
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.AbstractTableCellEditor
 import com.intellij.util.ui.ColorIcon
@@ -54,7 +56,6 @@ class TodoVConfigurable : Configurable {
         JBIntSpinner(TodoVSettings.DEFAULT_GRADIENT_OPACITY, 0, TodoVSettings.MAX_GRADIENT_OPACITY)
     private val prioStyleCombo = ComboBox(PrioStyle.entries.toTypedArray()).apply {
         renderer = SimpleListCellRenderer.create("") { it.displayName }
-        addActionListener { updateOpacityEnabled() }
     }
 
     /** The TODO patterns of Settings > Editor > TODO, read when the page opens or resets. */
@@ -85,10 +86,10 @@ class TodoVConfigurable : Configurable {
             }.resizableRow()
             row("Prio colors:") {
                 cell(prioStyleCombo)
-            }
-            row("Gradient opacity:") {
-                cell(gradientOpacitySpinner)
-                label("%")
+                // Hidden, the spinner keeps its value, and apply() stores it with every style.
+                val gradient = prioStyleCombo.selectedValueIs(PrioStyle.GRADIENT)
+                cell(gradientOpacitySpinner).label("Opacity:").gap(RightGap.SMALL).visibleIf(gradient)
+                label("%").visibleIf(gradient)
             }
             row {
                 comment(
@@ -107,10 +108,6 @@ class TodoVConfigurable : Configurable {
     }
 
     private fun selectedPrioStyle(): PrioStyle = prioStyleCombo.selectedItem as PrioStyle
-
-    private fun updateOpacityEnabled() {
-        gradientOpacitySpinner.isEnabled = selectedPrioStyle() == PrioStyle.GRADIENT
-    }
 
     override fun apply() {
         table?.let { TableUtil.stopEditing(it) }
@@ -131,7 +128,6 @@ class TodoVConfigurable : Configurable {
         setItems(TodoVSettings.getInstance().markers)
         prioStyleCombo.selectedItem = TodoVSettings.getInstance().prioStyle
         gradientOpacitySpinner.number = TodoVSettings.getInstance().gradientOpacity
-        updateOpacityEnabled()
     }
 
     override fun disposeUIResources() {
