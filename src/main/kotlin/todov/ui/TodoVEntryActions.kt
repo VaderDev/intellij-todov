@@ -15,7 +15,6 @@ import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
 import todov.model.LineChange
 import todov.model.TodoEntry
-import todov.vcs.LineChangeService
 import java.awt.datatransfer.StringSelection
 
 /** The entry of the selected row. The TODO V panel provides it with the platform file and navigation keys. */
@@ -94,7 +93,7 @@ internal fun entryContextActions(viewActions: List<AnAction>): DefaultActionGrou
             CellText.location(relativePath(project, entry.file), entry.line)
         })
         add(CopyEntryTextAction("Copy Revision", "Copy the revision of the last change") { project, entry ->
-            (LineChangeService.getInstance(project).get(entry) as? LineChange.Committed)?.revision
+            (TodoListService.getInstance(project).snapshot.lineChange(entry) as? LineChange.Committed)?.revision
         })
         addSeparator()
         add(SelectInProjectViewAction())

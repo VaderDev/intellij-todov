@@ -23,7 +23,6 @@ import todov.model.PrioStyle
 import todov.model.TimeFormat
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
-import todov.vcs.LineChangeService
 import java.awt.Color
 import java.awt.Font
 import java.awt.GradientPaint
@@ -130,11 +129,11 @@ enum class TodoVColumn(
 
     val menuName: String get() = title.ifEmpty { tooltip.orEmpty() }
 
+    /** The column shows the last change, so a visible one needs blame. */
+    val usesBlame: Boolean get() = this == LAST_CHANGE || this == AUTHOR || this == COMMIT || this == COMMIT_MESSAGE
+
     companion object {
-        /**
-         * The column values are entries, not texts, on purpose: speed search and other cell walkers then do not
-         * ask [LineChangeService] for the last change of every row.
-         */
+        /** The column values are entries, not texts, on purpose: the renderers pick what they show. */
         fun createModel(): ListTableModel<TodoEntry> {
             val columns = entries.map { column ->
                 object : ColumnInfo<TodoEntry, TodoEntry>(column.title) {
@@ -152,11 +151,11 @@ enum class TodoVColumn(
 internal fun relativePath(project: Project, file: VirtualFile): String =
     project.guessProjectDir()?.let { VfsUtilCore.getRelativePath(file, it) } ?: file.presentableUrl
 
-/** Renders one [TodoVColumn]. */
+/** Renders one [TodoVColumn]. [lineChange] gives the last change of an entry. */
 class TodoVCellRenderer(
     private val project: Project,
     private val column: TodoVColumn,
-    private val lineChanges: LineChangeService,
+    private val lineChange: (TodoEntry) -> LineChange,
     private val viewState: TodoVViewState,
 ) : ColoredTableCellRenderer() {
     /** Start color of the Prio gradient for the cell being painted. null paints the plain background. */
@@ -191,7 +190,7 @@ class TodoVCellRenderer(
      * Last change column only. A committed line gets a tooltip that describes its commit.
      */
     private fun appendCommitText(entry: TodoEntry, text: (LineChange.Committed) -> String) {
-        val change = lineChanges.get(entry)
+        val change = lineChange(entry)
         val uncommitted = if (column == TodoVColumn.LAST_CHANGE) CellText.UNCOMMITTED else ""
         if (change is LineChange.Committed) {
             append(text(change))
@@ -261,9 +260,9 @@ class TodoVCellRenderer(
         /** Space for the cell insets of the Prio column. */
         private const val PRIO_PADDING = 12
 
-        fun install(columns: Map<TodoVColumn, TableColumn>, project: Project, lineChanges: LineChangeService, viewState: TodoVViewState) {
+        fun install(columns: Map<TodoVColumn, TableColumn>, project: Project, lineChange: (TodoEntry) -> LineChange, viewState: TodoVViewState) {
             columns.forEach { (column, tableColumn) ->
-                tableColumn.cellRenderer = TodoVCellRenderer(project, column, lineChanges, viewState)
+                tableColumn.cellRenderer = TodoVCellRenderer(project, column, lineChange, viewState)
             }
         }
 

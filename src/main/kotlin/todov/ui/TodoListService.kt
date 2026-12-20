@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import todov.core.TodoCollector
 import todov.core.TodoSorter
+import todov.model.LineChange
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
@@ -39,6 +40,10 @@ import java.util.EventListener
 /**
  * Collects and sorts the TODO V list in the background and publishes it to the tool window.
  * Works only while the tool window is visible. Changes while it is hidden lead to one refresh when it shows again.
+ *
+ * A snapshot holds the last changes of its entries, so the list and its blame columns change together.
+ * Once a published list has last changes, the next one waits for the blame of all its files. So an edit changes the
+ * list once, not row by row.
  */
 @Service(Service.Level.PROJECT)
 class TodoListService(private val project: Project, private val cs: CoroutineScope) : Disposable {
@@ -49,14 +54,15 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         val collecting: Boolean,
         /** Message of the error that ended the last collection, or null when it succeeded. */
         val failure: String? = null,
-    )
+        /** Last change per entry. Empty when no column and no sort needs it. */
+        val lineChanges: Map<TodoEntry, LineChange> = emptyMap(),
+    ) {
+        fun lineChange(entry: TodoEntry): LineChange = lineChanges[entry] ?: LineChange.Loading
+    }
 
-    interface Listener : EventListener {
+    fun interface Listener : EventListener {
         /** Called on the EDT. */
         fun snapshotChanged(snapshot: Snapshot)
-
-        /** New blame results are available. Called on the EDT. */
-        fun lineChangesChanged()
     }
 
     private val listeners = EventDispatcher.create(Listener::class.java)
@@ -139,7 +145,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         }
     }
 
-    /** Sorts the last collected entries again, for example after a change of the secondary sort. */
+    /** Sorts the last collected entries again, for example after a change of the secondary sort or the columns. */
     fun requestSort() {
         synchronized(lock) {
             if (visible) sortRequests.value++ else sortStale = true
@@ -179,7 +185,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
     private suspend fun collect(scope: SearchScope) {
         var failureMessage: String? = null
         try {
-            publish(snapshot.entries)
+            publish(snapshot.entries, snapshot.lineChanges)
             val markers = TodoVSettings.getInstance().markers
             val entries = withContext(Dispatchers.Default) { project.service<TodoCollector>().collect(scope, markers) }
             collected = entries
@@ -202,29 +208,34 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
 
     private suspend fun sortAndPublish() {
         val viewState = TodoVViewState.getInstance(project)
-        val sorted = withContext(Dispatchers.Default) {
-            TodoSorter.sort(
-                collected,
+        val entries = collected
+        val needsLineChanges = viewState.needsLineChanges
+        // The first list with last changes shows at once and fills in as blame results arrive.
+        if (needsLineChanges && snapshot.lineChanges.isNotEmpty()) lineChanges.awaitCurrent(entries.mapTo(HashSet()) { it.file })
+        val (sorted, changes) = withContext(Dispatchers.Default) {
+            val changes = if (needsLineChanges) entries.associateWith(lineChanges::get) else emptyMap()
+            val sorted = TodoSorter.sort(
+                entries,
                 viewState.secondarySort,
-                lineChanges::get,
+                { changes[it] ?: LineChange.Loading },
                 viewState.shuffleSeed,
                 System.currentTimeMillis(),
             )
+            sorted to changes
         }
-        publish(sorted)
+        publish(sorted, changes)
     }
 
-    private suspend fun publish(entries: List<TodoEntry>) {
+    private suspend fun publish(entries: List<TodoEntry>, lineChanges: Map<TodoEntry, LineChange>) {
         val (collecting, failure) = synchronized(lock) { collecting to failure }
         withContext(Dispatchers.EDT) {
-            snapshot = Snapshot(entries, collecting, failure)
+            snapshot = Snapshot(entries, collecting, failure, lineChanges)
             listeners.multicaster.snapshotChanged(snapshot)
         }
     }
 
     private fun onLineChangesChanged() {
-        if (TodoVViewState.getInstance(project).secondarySort.usesLastChange) requestSort()
-        cs.launch(Dispatchers.EDT) { listeners.multicaster.lineChangesChanged() }
+        if (TodoVViewState.getInstance(project).needsLineChanges) requestSort()
     }
 
     companion object {

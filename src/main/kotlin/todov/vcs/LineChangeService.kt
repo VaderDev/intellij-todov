@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -41,16 +42,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Last VCS change per TODO line, from blame. Blames a file in the background on the first request for one of its
- * lines and caches the result until the file or its VCS status changes. All methods are thread-safe.
+ * lines and caches the result. A change of the file or of its VCS status makes the result stale: it stays available
+ * until the next blame of the file replaces it. All methods are thread-safe.
  */
 @Service(Service.Level.PROJECT)
 class LineChangeService(private val project: Project, private val cs: CoroutineScope) : Disposable {
     fun interface Listener : EventListener {
-        /** Blame results arrived or cached results were dropped. Called on a background thread, in batches. */
+        /** Blame results arrived or cached results became stale. Called on a background thread, in batches. */
         fun lineChangesChanged()
     }
 
-    private class CachedTimes(val times: FileLineChanges, val status: FileStatus)
+    /** [stale]: the file or its VCS status changed after the blame. */
+    private class CachedTimes(val times: FileLineChanges, val status: FileStatus, val stale: Boolean = false) {
+        fun markedStale(): CachedTimes = if (stale) this else CachedTimes(times, status, stale = true)
+    }
 
     private val cache = ConcurrentHashMap<VirtualFile, CachedTimes>()
 
@@ -73,21 +78,34 @@ class LineChangeService(private val project: Project, private val cs: CoroutineS
             }
         })
         connection.subscribe(ChangeListListener.TOPIC, object : ChangeListListener {
-            override fun changeListUpdateDone() = dropFilesWithNewStatus()
+            override fun changeListUpdateDone() = markFilesWithNewStatus()
         })
         connection.subscribe(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED, VcsMappingListener { clear() })
     }
 
-    /** Returns the cached value, or [LineChange.Loading] and schedules blame for the file of [entry]. */
+    /**
+     * Returns the cached value, also a stale one, or [LineChange.Loading].
+     * Schedules blame for the file of [entry] when it has no current result.
+     */
     fun get(entry: TodoEntry): LineChange {
-        cache[entry.file]?.let { return it.times.at(entry.line) }
-        schedule(entry.file)
-        return LineChange.Loading
+        val cached = cache[entry.file]
+        if (cached == null || cached.stale) schedule(entry.file)
+        return cached?.times?.at(entry.line) ?: LineChange.Loading
     }
 
-    /** Drops all results, for example on an explicit refresh. */
+    /** Blames each of [files] that has no current result, and returns when all of them have one. */
+    suspend fun awaitCurrent(files: Collection<VirtualFile>) {
+        while (true) {
+            // A change of a file cancels its blame job, so the loop schedules a new one.
+            val jobs = files.mapNotNull { file -> if (cache[file]?.stale == false) null else schedule(file) }
+            if (jobs.isEmpty()) return
+            jobs.joinAll()
+        }
+    }
+
+    /** Makes all results stale, for example on an explicit refresh. */
     fun clear() {
-        cache.clear()
+        cache.replaceAll { _, cached -> cached.markedStale() }
         cancelPending { true }
         scheduleNotify()
     }
@@ -104,20 +122,25 @@ class LineChangeService(private val project: Project, private val cs: CoroutineS
 
     override fun dispose() {}
 
-    /**
-     * A changed file needs a new blame. No notification: the TODO list collects again after a file change, and the
-     * repaint that follows asks for the new value.
-     */
+    /** A changed file needs a new blame. No notification: the TODO list collects again after a file change. */
     private fun invalidate(file: VirtualFile) {
-        cache.remove(file)
+        cache.computeIfPresent(file) { _, cached -> cached.markedStale() }
         pending.remove(file)?.cancel()
     }
 
     /** A commit, revert or `git add` changes the file status, and with it the blame of an unchanged text. */
-    private fun dropFilesWithNewStatus() {
+    private fun markFilesWithNewStatus() {
         val changeListManager = ChangeListManager.getInstance(project)
-        val dropped = cache.entries.removeIf { (file, cached) -> changeListManager.getStatus(file) != cached.status }
-        if (dropped) scheduleNotify()
+        var changed = false
+        cache.replaceAll { file, cached ->
+            if (cached.stale || changeListManager.getStatus(file) == cached.status) {
+                cached
+            } else {
+                changed = true
+                cached.markedStale()
+            }
+        }
+        if (changed) scheduleNotify()
     }
 
     private fun cancelPending(predicate: (VirtualFile) -> Boolean) {
@@ -131,11 +154,10 @@ class LineChangeService(private val project: Project, private val cs: CoroutineS
         }
     }
 
-    private fun schedule(file: VirtualFile) {
+    private fun schedule(file: VirtualFile): Job =
         pending.computeIfAbsent(file) {
             cs.launch(start = CoroutineStart.LAZY) { blameAndStore(file) }
-        }.start()
-    }
+        }.also { it.start() }
 
     private suspend fun blameAndStore(file: VirtualFile) {
         val job = currentCoroutineContext().job

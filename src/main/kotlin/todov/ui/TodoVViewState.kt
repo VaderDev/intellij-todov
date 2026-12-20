@@ -64,6 +64,10 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
             state.singleClickNavigation = value
         }
 
+    /** A visible column or the secondary sort shows the last change, so the list needs blame. */
+    val needsLineChanges: Boolean
+        get() = secondarySort.usesLastChange || TodoVColumn.entries.any { it.usesBlame && isVisible(it) }
+
     fun isVisible(column: TodoVColumn): Boolean {
         if (!column.hideable) return true
         val names = state.visibleColumns ?: return column.defaultVisible

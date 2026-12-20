@@ -32,7 +32,6 @@ import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
-import todov.vcs.LineChangeService
 import java.awt.BorderLayout
 import java.awt.FlowLayout
 import java.awt.event.ActionEvent
@@ -94,10 +93,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         setUpSideBar()
         setContent(ScrollPaneFactory.createScrollPane(table))
 
-        service.addListener(object : TodoListService.Listener {
-            override fun snapshotChanged(snapshot: TodoListService.Snapshot) = show(snapshot)
-            override fun lineChangesChanged() = table.repaint()
-        }, this)
+        service.addListener(::show, this)
         ApplicationManager.getApplication().messageBus.connect(this).subscribe(TodoVSettings.TOPIC, object : TodoVSettingsListener {
             override fun prioAppearanceChanged() {
                 updatePrioColumnWidth()
@@ -120,7 +116,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     private fun setUpTable() {
         // The model never changes its columns. Hidden columns must stay out of the column model.
         table.autoCreateColumnsFromModel = false
-        TodoVCellRenderer.install(tableColumns, project, LineChangeService.getInstance(project), viewState)
+        TodoVCellRenderer.install(tableColumns, project, { service.snapshot.lineChange(it) }, viewState)
         table.setShowGrid(false)
         table.tableHeader.reorderingAllowed = false
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
@@ -149,7 +145,13 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         })
     }
 
-    private fun createColumnActions() = columnActions(viewState, ::updateColumnVisibility, table::repaint)
+    private fun createColumnActions() = columnActions(viewState, ::onColumnsChange, table::repaint)
+
+    private fun onColumnsChange() {
+        updateColumnVisibility()
+        // A shown blame column can need last changes that the list does not have yet.
+        service.requestSort()
+    }
 
     private fun installContextMenu() {
         // Swing selects a row on a left click only. The menu acts on the selection, so a right click selects too.
@@ -249,7 +251,9 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         val entries = if (filter.isActive) snapshot.entries.filter { filter.accepts(it.markerKey) } else snapshot.entries
 
         val selectedKey = selectedEntry()?.stableKey
-        model.items = entries
+        // Setting equal items would still reset the table and make it flicker.
+        if (model.items != entries) model.items = entries
+        table.repaint()
         val row = if (selectedKey == null) -1 else entries.indexOfFirst { it.stableKey == selectedKey }
         if (row >= 0) table.selectionModel.setSelectionInterval(row, row)
         table.setPaintBusy(snapshot.collecting)
