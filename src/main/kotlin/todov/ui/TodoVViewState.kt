@@ -20,7 +20,7 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
     class State : BaseState() {
         /** Display name of the selected scope, as the scope chooser shows it. null selects "Project Files". */
         var scopeName by string()
-        var secondarySort by enum(SecondarySort.FILE_LINE)
+        var secondarySort by enum(SecondarySort.EDIT_TIME_NEWEST)
         var shuffleSeed by property(0L)
 
         /** Names of the visible hideable columns, comma-separated. null shows [TodoVColumn.defaultVisible] columns. */
@@ -29,7 +29,7 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
         var authorFormat by enum(AuthorFormat.NAME)
 
         /** A single click or a keyboard selection opens the entry in the editor, without focus. */
-        var singleClickNavigation by property(false)
+        var singleClickNavigation by property(true)
     }
 
     var scopeName: String?
