@@ -19,7 +19,7 @@ marker order, then by a secondary sort.
 - **Secondary sort**: the order of the entries inside one marker (`SecondarySort`).
 - **Conflict block**: a Git conflict, found by its `<<<<<<<` line.
 - **Last change**: the last VCS change of a line, from blame (`LineChange`): time, author, revision and message.
-- **Count bar**: the lower part of the left bar, under the view toggles: the number of entries per marker and the total (`MarkerCountBar`).
+- **Count bar**: the strip on the left of the list: the number of entries per marker and the total (`MarkerCountBar`).
 - **Unmatched entry**: a TODO item whose text starts with no marker, such as a `FIXME`. It sorts last and has no label.
 - **Prio style**: how the Prio column shows the marker color: text, badge or gradient (`PrioStyle`).
 - **Marker filter**: the markers that the list shows (`MarkerFilter`), all when it is empty. A click on a count shows

@@ -95,7 +95,7 @@ loading or unavailable come after the other entries of their marker.
 | Commit message | The subject of the commit message. |
 
 Prio and Text are always visible. Show or hide the other columns, and choose the time and author formats, in the
-Columns menu: in the left bar, in the context menu or with a right-click on the table header. Author, Commit and Commit
+Columns menu: in the title bar, in the context menu or with a right-click on the table header. Author, Commit and Commit
 message are hidden by default. The tooltip of a blame column shows the full commit.
 
 Settings | Tools | TODO V sets how the Prio column shows the marker color:
@@ -120,8 +120,7 @@ that is not committed yet shows as Uncommitted on all lines.
 
 ### Count bar and marker filter
 
-The left bar holds the view toggles at the top. Under them, the count bar shows the number of entries per marker in the
-marker colors, and the total under a line.
+The count bar on the left shows the number of entries per marker in the marker colors, and the total under a line.
 
 - Click a count to show only its marker. Click it again to show all markers.
 - Ctrl+click (Cmd+click on macOS) adds or removes a marker.
@@ -140,7 +139,7 @@ third-party sources in `cmake-build-debug/_deps`.
 
 ### Navigation
 
-- Navigate with Single Click in the left bar opens the entry in the editor on a click or a keyboard selection. It is on
+- Navigate with Single Click in the title bar opens the entry in the editor on a click or a keyboard selection. It is on
   by default.
 - Double-click or Enter opens the entry and moves the focus to the editor.
 - Type in the list to search the Text column.

@@ -2,10 +2,8 @@ package todov.ui
 
 import com.intellij.ide.util.scopeChooser.ScopeChooserCombo
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataSink
-import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
@@ -32,8 +30,6 @@ import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
-import java.awt.BorderLayout
-import java.awt.FlowLayout
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
 import java.awt.event.KeyEvent
@@ -42,7 +38,6 @@ import java.awt.event.MouseEvent
 import javax.swing.AbstractAction
 import javax.swing.JComponent
 import javax.swing.JLabel
-import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
 import javax.swing.SwingConstants
@@ -52,7 +47,7 @@ import javax.swing.table.TableCellRenderer
 
 /**
  * Content of the TODO V tool window: the table of TODO items. The list actions sit in the title bar.
- * A bar on the left holds the view toggles and, below them, the entry count per marker.
+ * The count bar on the left holds the entry count per marker.
  */
 class TodoVPanel(private val project: Project, private val toolWindow: ToolWindow) :
     SimpleToolWindowPanel(false, true), Disposable {
@@ -90,7 +85,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         repaintTimer.start()
         setUpTable()
         setUpTitleActions()
-        setUpSideBar()
+        setUpCountBar()
         setContent(ScrollPaneFactory.createScrollPane(table))
 
         service.addListener(::show, this)
@@ -198,27 +193,17 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
                 SecondarySortAction(viewState, service),
                 ReshuffleAction(viewState, service),
                 Separator.create(),
+                singleClickNavigation.createToggleAction(),
+                createColumnActions(),
                 OpenTodoVSettingsAction(project),
             ),
         )
     }
 
-    private fun setUpSideBar() {
-        val actions = DefaultActionGroup(singleClickNavigation.createToggleAction(), createColumnActions())
-        val toolbar = ActionManager.getInstance().createActionToolbar(SIDE_TOOLBAR_PLACE, actions, false)
-        toolbar.targetComponent = table
+    private fun setUpCountBar() {
         // The panel draws no line next to its toolbar in the new UI, so the bar draws its own.
-        setToolbar(JPanel(BorderLayout()).apply {
-            border = JBUI.Borders.customLineRight(JBColor.border())
-            // A wide count, such as 1000, widens the bar. The toolbar puts its buttons at its left edge, so it gets
-            // its preferred width in a centering panel instead of the whole bar width.
-            val buttons = JPanel(FlowLayout(FlowLayout.CENTER, 0, 0)).apply {
-                border = JBUI.Borders.customLineBottom(JBColor.border())
-                add(toolbar.component)
-            }
-            add(buttons, BorderLayout.NORTH)
-            add(countBar, BorderLayout.CENTER)
-        })
+        countBar.border = JBUI.Borders.customLineRight(JBColor.border())
+        setToolbar(countBar)
     }
 
     private fun setUpScopeCombo() {
@@ -319,7 +304,6 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         private const val OPEN_ACTION_KEY = "todov.openSelected"
         private const val HEADER_POPUP_PLACE = "TodoVHeaderPopup"
         private const val CONTEXT_POPUP_PLACE = "TodoVPopup"
-        private const val SIDE_TOOLBAR_PLACE = "TodoVSideToolbar"
         private const val RELATIVE_TIME_REPAINT_MILLIS = 60_000
     }
 }

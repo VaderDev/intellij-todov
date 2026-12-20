@@ -22,7 +22,7 @@ import javax.swing.ToolTipManager
 
 /**
  * Vertical strip with the number of entries per marker in the marker colors, and the total under a line.
- * The numbers are centered, so they line up with the toolbar buttons above them.
+ * The numbers are centered in the strip.
  * When the counts do not fit, the total stays at the bottom and covers the last counts, as a cell covers the overflow
  * of the cell before it. The tooltip of the total lists the covered counts.
  * A click on a count shows only its marker, or all markers when it is the only filter marker. Ctrl+click (Cmd+click
