@@ -1,6 +1,7 @@
 package todov.core
 
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil
@@ -17,7 +18,6 @@ import com.intellij.psi.search.TodoItem
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 import todov.model.TodoEntry
-import java.util.concurrent.Callable
 
 /** Finds TODO items and Git conflict blocks. */
 @Service(Service.Level.PROJECT)
@@ -25,22 +25,23 @@ class TodoCollector(private val project: Project) {
     /**
      * Returns one entry per TODO item and per conflict block in [scope], unsorted.
      * [markers] is the marker order that sets [TodoEntry.markerIndex].
-     * Call it from a background thread. It takes the read actions it needs and checks for cancellation.
+     * Call it from a background dispatcher. It suspends between short read actions, so it never blocks the EDT or
+     * a write action: a write action cancels the running read action, which then restarts. Cancel the coroutine to stop it.
      *
      * TODO items come from the platform TODO index. In dumb mode the call waits for smart mode, so the list
      * never shows a partial set of TODO items as complete.
      * When [markers] has no CONFLICT marker, the conflict search is off.
      * A line that is both a conflict start and a TODO item gives only the conflict entry.
      */
-    fun collect(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
+    suspend fun collect(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
         val conflicts = collectConflicts(scope, markers)
         val conflictLines = conflicts.mapTo(HashSet()) { it.file to it.line }
         val todos = collectTodos(scope, markers).filter { (it.file to it.line) !in conflictLines }
         return conflicts + todos
     }
 
-    private fun collectTodos(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
-        val files = ReadAction.nonBlocking(Callable {
+    private suspend fun collectTodos(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
+        val files = smartReadAction(project) {
             val result = mutableListOf<VirtualFile>()
             PsiTodoSearchHelper.getInstance(project).processFilesWithTodoItems { psiFile ->
                 ProgressManager.checkCanceled()
@@ -48,14 +49,10 @@ class TodoCollector(private val project: Project) {
                 true
             }
             result
-        }).inSmartMode(project).executeSynchronously()
+        }
 
         // One read action per file keeps each one short, so typing in the editor does not restart the whole search.
-        return files.flatMap { file ->
-            ReadAction.nonBlocking(Callable { todosIn(file, markers) })
-                .inSmartMode(project)
-                .executeSynchronously()
-        }
+        return files.flatMap { file -> smartReadAction(project) { todosIn(file, markers) } }
     }
 
     private fun todosIn(file: VirtualFile, markers: List<MarkerSpec>): List<TodoEntry> {
@@ -85,15 +82,13 @@ class TodoCollector(private val project: Project) {
      * Conflict lines are not comments, so the TODO index misses them. [ConflictFileIndex] finds the files,
      * so the search reads only files that have a conflict.
      */
-    private fun collectConflicts(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
+    private suspend fun collectConflicts(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
         val conflictIndex = markers.indexOfFirst { it.kind == MarkerKind.CONFLICT }
         if (conflictIndex < 0) return emptyList()
         val marker = markers[conflictIndex]
-        val files = ReadAction.nonBlocking(Callable { candidateFiles(scope) }).inSmartMode(project).executeSynchronously()
+        val files = smartReadAction(project) { candidateFiles(scope) }
         return files.flatMap { file ->
-            ProgressManager.checkCanceled()
-            ReadAction.nonBlocking(Callable { conflictsIn(file) }).executeSynchronously()
-                .map { TodoEntry(file, it.line, it.offset, conflictIndex, marker, it.label) }
+            readAction { conflictsIn(file) }.map { TodoEntry(file, it.line, it.offset, conflictIndex, marker, it.label) }
         }
     }
 

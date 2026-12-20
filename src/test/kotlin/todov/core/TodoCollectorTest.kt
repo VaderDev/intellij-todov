@@ -13,6 +13,7 @@ import com.intellij.psi.search.TodoAttributes
 import com.intellij.psi.search.TodoPattern
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import kotlinx.coroutines.runBlocking
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 import todov.model.TodoEntry
@@ -52,7 +53,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
     private fun collect(scope: SearchScope = GlobalSearchScope.projectScope(project), markers: List<MarkerSpec> = MarkerSpec.defaults()) =
         PlatformTestUtil.waitForFuture(
             ApplicationManager.getApplication().executeOnPooledThread<List<TodoEntry>> {
-                project.service<TodoCollector>().collect(scope, markers)
+                runBlocking { project.service<TodoCollector>().collect(scope, markers) }
             },
             TIMEOUT_MILLIS,
         )
