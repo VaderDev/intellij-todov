@@ -1,13 +1,11 @@
 # TODO V
 
-![TODO V: TODO items and Git conflicts, sorted by your priorities](docs/banner.png)
+![TODO V: TODO items, sorted by your priorities](docs/banner.png)
 
-TODO V is a plugin for IntelliJ-based IDEs, made for CLion. It adds a tool window that lists TODO items and Git
-conflict blocks in one flat list. The list sorts by a priority order of markers that you configure, then by a
-secondary sort inside each marker.
+TODO V is a plugin for IntelliJ-based IDEs, made for CLion. It adds a tool window that lists TODO items in one flat
+list. The list sorts by a priority order of markers that you configure, then by a secondary sort inside each marker.
 
 ```
-Git   HEAD                               src/net/socket.cpp:88    Uncommitted
 !!!   crash on empty config              src/app/config.cpp:12    2 days ago
 P1    fix overflow in the ring buffer    src/core/ring.hpp:140    3 weeks ago
 P2    cache the parsed headers           src/net/http.cpp:301     5 months ago
