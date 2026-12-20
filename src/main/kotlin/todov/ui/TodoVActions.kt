@@ -118,6 +118,7 @@ internal class SelectTimeFormatAction(
 /** Column toggles and the time format, for the header menu and the Columns submenus. */
 internal fun columnActions(viewState: TodoVViewState, onColumnsChange: () -> Unit, onFormatChange: () -> Unit): DefaultActionGroup =
     DefaultActionGroup("Columns", true).apply {
+        templatePresentation.icon = AllIcons.Actions.Show
         TodoVColumn.entries.filter { it.hideable }.forEach { add(ToggleColumnAction(it, viewState, onColumnsChange)) }
         addSeparator("Last Change Format")
         TimeFormat.entries.forEach { add(SelectTimeFormatAction(it, viewState, onFormatChange)) }

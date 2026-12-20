@@ -2,8 +2,10 @@ package todov.ui
 
 import com.intellij.ide.util.scopeChooser.ScopeChooserCombo
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
@@ -14,6 +16,7 @@ import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.psi.search.ProjectScope
+import com.intellij.ui.AutoScrollToSourceHandler
 import com.intellij.ui.Cell
 import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.PopupHandler
@@ -39,9 +42,12 @@ import javax.swing.ListSelectionModel
 import javax.swing.SwingUtilities
 import javax.swing.Timer
 
-/** Content of the TODO V tool window: the table of TODO items, with its actions in the title bar. */
+/**
+ * Content of the TODO V tool window: the table of TODO items. The list actions sit in the title bar.
+ * The view toggles sit in a vertical toolbar on the left.
+ */
 class TodoVPanel(private val project: Project, private val toolWindow: ToolWindow) :
-    SimpleToolWindowPanel(true, true), Disposable {
+    SimpleToolWindowPanel(false, true), Disposable {
     private val service = TodoListService.getInstance(project)
     private val viewState = TodoVViewState.getInstance(project)
     private val model = TodoVColumn.createModel()
@@ -50,6 +56,18 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     /** Every column, also the hidden ones. The table column model holds only the visible ones. */
     private val tableColumns = TodoVColumn.entries.associateWith { table.columnModel.getColumn(it.ordinal) }
     private val scopeCombo = ScopeChooserCombo()
+
+    private val singleClickNavigation = object : AutoScrollToSourceHandler() {
+        override fun isAutoScrollMode(): Boolean = viewState.singleClickNavigation
+
+        override fun setAutoScrollMode(state: Boolean) {
+            viewState.singleClickNavigation = state
+        }
+
+        override val actionName: String get() = "Navigate with Single Click"
+
+        override val actionDescription: String get() = "Open the item in the editor on a single click or a keyboard selection"
+    }
 
     /** Keeps relative times such as "5 minutes ago" current while nothing else repaints the table. */
     private val repaintTimer = Timer(RELATIVE_TIME_REPAINT_MILLIS) { table.repaint() }
@@ -60,6 +78,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         repaintTimer.start()
         setUpTable()
         setUpTitleActions()
+        setUpSideToolbar()
         setContent(ScrollPaneFactory.createScrollPane(table))
 
         service.addListener(object : TodoListService.Listener {
@@ -99,6 +118,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         updateColumnVisibility()
         PopupHandler.installPopupMenu(table.tableHeader, createColumnActions(), HEADER_POPUP_PLACE)
         installContextMenu()
+        singleClickNavigation.install(table)
 
         TableSpeedSearch.installOn(table, PairFunction<Any?, Cell, String?> { value, cell ->
             if (table.convertColumnIndexToModel(cell.column) == TodoVColumn.TEXT.ordinal) (value as? TodoEntry)?.text else null
@@ -158,6 +178,13 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
                 OpenTodoVSettingsAction(project),
             ),
         )
+    }
+
+    private fun setUpSideToolbar() {
+        val actions = DefaultActionGroup(singleClickNavigation.createToggleAction(), createColumnActions())
+        val toolbar = ActionManager.getInstance().createActionToolbar(SIDE_TOOLBAR_PLACE, actions, false)
+        toolbar.targetComponent = table
+        setToolbar(toolbar.component)
     }
 
     private fun setUpScopeCombo() {
@@ -220,6 +247,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         private const val OPEN_ACTION_KEY = "todov.openSelected"
         private const val HEADER_POPUP_PLACE = "TodoVHeaderPopup"
         private const val CONTEXT_POPUP_PLACE = "TodoVPopup"
+        private const val SIDE_TOOLBAR_PLACE = "TodoVSideToolbar"
         private const val RELATIVE_TIME_REPAINT_MILLIS = 60_000
     }
 }

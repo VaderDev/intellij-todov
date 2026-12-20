@@ -25,6 +25,9 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
         /** Names of the visible hideable columns, comma-separated. null shows [TodoVColumn.defaultVisible] columns. */
         var visibleColumns by string()
         var timeFormat by enum(TimeFormat.RELATIVE)
+
+        /** A single click or a keyboard selection opens the entry in the editor, without focus. */
+        var singleClickNavigation by property(false)
     }
 
     var scopeName: String?
@@ -45,6 +48,12 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
         get() = state.timeFormat
         set(value) {
             state.timeFormat = value
+        }
+
+    var singleClickNavigation: Boolean
+        get() = state.singleClickNavigation
+        set(value) {
+            state.singleClickNavigation = value
         }
 
     fun isVisible(column: TodoVColumn): Boolean {
