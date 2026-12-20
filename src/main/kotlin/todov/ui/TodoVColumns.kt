@@ -22,8 +22,29 @@ object CellText {
 
     fun prio(marker: MarkerSpec?): String = marker?.label.orEmpty()
 
+    const val ELLIPSIS = "\u2026"
+
     /** [line] is 0-based. The text shows it 1-based. */
-    fun location(fileName: String, line: Int): String = "$fileName:${line + 1}"
+    fun location(path: String, line: Int): String = "$path:${line + 1}"
+
+    /**
+     * Cuts the start of [text] until it fits [maxWidth], with [ELLIPSIS] in front: `src/core/a.cpp:3` -> `…/core/a.cpp:3`.
+     * Cuts before a path separator while one is left, then inside the last segment.
+     */
+    fun fitStart(text: String, maxWidth: Int, width: (String) -> Int): String {
+        if (width(text) <= maxWidth) return text
+        val lastSeparator = text.indexOfLast(::isSeparator)
+        for (start in 1 until text.length) {
+            if (start <= lastSeparator && !isSeparator(text[start])) continue
+            val candidate = ELLIPSIS + text.substring(start)
+            if (width(candidate) <= maxWidth) return candidate
+        }
+        return ELLIPSIS
+    }
+
+    /** Relative paths use "/", but a file outside the project shows a Windows path with "\". */
+    private fun isSeparator(c: Char): Boolean = c == '/' || c == '\\'
+
 
     fun lastChange(time: LineEditTime, formatDateTime: (Long) -> String): String = when (time) {
         is LineEditTime.Committed -> formatDateTime(time.epochMillis)
@@ -79,8 +100,10 @@ class TodoVCellRenderer(
             }
             TodoVColumn.TEXT -> append(entry.text)
             TodoVColumn.LOCATION -> {
-                append(CellText.location(entry.file.name, entry.line))
-                toolTipText = relativePath(entry)
+                val location = CellText.location(relativePath(entry), entry.line)
+                val available = table.columnModel.getColumn(col).width - insets.left - insets.right - ipad.left - ipad.right
+                append(CellText.fitStart(location, available, getFontMetrics(font)::stringWidth))
+                toolTipText = location
             }
             TodoVColumn.LAST_CHANGE -> {
                 val time = editTimes.get(entry)
