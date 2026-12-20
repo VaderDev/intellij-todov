@@ -206,7 +206,11 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
             border = JBUI.Borders.customLineRight(JBColor.border())
             // A wide count, such as 1000, widens the bar. The toolbar puts its buttons at its left edge, so it gets
             // its preferred width in a centering panel instead of the whole bar width.
-            add(JPanel(FlowLayout(FlowLayout.CENTER, 0, 0)).apply { add(toolbar.component) }, BorderLayout.NORTH)
+            val buttons = JPanel(FlowLayout(FlowLayout.CENTER, 0, 0)).apply {
+                border = JBUI.Borders.customLineBottom(JBColor.border())
+                add(toolbar.component)
+            }
+            add(buttons, BorderLayout.NORTH)
             add(countBar, BorderLayout.CENTER)
         })
     }
