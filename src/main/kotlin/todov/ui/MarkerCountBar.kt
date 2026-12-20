@@ -1,0 +1,174 @@
+package todov.ui
+
+import com.intellij.ide.ui.UISettings
+import com.intellij.openapi.util.text.StringUtil
+import com.intellij.ui.JBColor
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
+import todov.core.MarkerCount
+import java.awt.Color
+import java.awt.Cursor
+import java.awt.Dimension
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.JComponent
+import javax.swing.SwingUtilities
+import javax.swing.ToolTipManager
+
+/**
+ * Vertical bar with the number of entries per marker in the marker colors, and the total under a line.
+ * When the counts do not fit, an ellipsis takes the place of the last count that fits.
+ * A click on a count makes its marker the filter. A click on the filter count or on the total clears the filter.
+ */
+internal class MarkerCountBar(private val onFilterChange: (String?) -> Unit) : JComponent() {
+    private var counts: List<MarkerCount> = emptyList()
+    private var total = 0
+
+    /** [MarkerCount.markerKey] of the filter marker, or null when the list shows all markers. */
+    var filterKey: String? = null
+        set(value) {
+            field = value
+            repaint()
+        }
+
+    private class Layout(
+        val rowHeight: Int,
+        /** Top of the first row. */
+        val top: Int,
+        val visibleCounts: List<MarkerCount>,
+        val hiddenCounts: List<MarkerCount>,
+        val lineY: Int,
+        val totalTop: Int,
+    ) {
+        fun rowTop(row: Int): Int = top + row * rowHeight
+
+        /** Row at [y]: a count index, [visibleCounts].size for the ellipsis, or -1. */
+        fun rowAt(y: Int): Int = if (y < top) -1 else (y - top) / rowHeight
+    }
+
+    init {
+        border = JBUI.Borders.customLineRight(JBColor.border())
+        cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+        ToolTipManager.sharedInstance().registerComponent(this)
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(event: MouseEvent) {
+                if (SwingUtilities.isLeftMouseButton(event)) onClick(event.y)
+            }
+        })
+    }
+
+    fun setCounts(counts: List<MarkerCount>) {
+        if (counts == this.counts) return
+        this.counts = counts
+        total = counts.sumOf { it.count }
+        revalidate()
+        repaint()
+    }
+
+    override fun getPreferredSize(): Dimension {
+        val metrics = getFontMetrics(font)
+        val texts = counts.map { it.count.toString() } + total.toString() + ELLIPSIS
+        val width = texts.maxOf(metrics::stringWidth) + 2 * JBUI.scale(SIDE_PADDING) + insets.left + insets.right
+        return Dimension(width, 0)
+    }
+
+    override fun getMinimumSize(): Dimension = preferredSize
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        try {
+            UISettings.setupAntialiasing(g2)
+            g2.font = font
+            val layout = computeLayout()
+            layout.visibleCounts.forEachIndexed { row, count ->
+                val top = layout.rowTop(row)
+                if (count.markerKey == filterKey) {
+                    g2.color = JBUI.CurrentTheme.ActionButton.pressedBackground()
+                    val inset = JBUI.scale(FILTER_INSET)
+                    g2.fillRoundRect(inset, top, width - insets.right - 2 * inset, layout.rowHeight, JBUI.scale(ARC), JBUI.scale(ARC))
+                }
+                drawRightAligned(g2, count.count.toString(), top, layout.rowHeight, colorOf(count))
+            }
+            if (layout.hiddenCounts.isNotEmpty()) {
+                drawRightAligned(g2, ELLIPSIS, layout.rowTop(layout.visibleCounts.size), layout.rowHeight, UIUtil.getContextHelpForeground())
+            }
+            g2.color = JBColor.border()
+            val padding = JBUI.scale(SIDE_PADDING)
+            g2.drawLine(insets.left + padding, layout.lineY, width - insets.right - padding, layout.lineY)
+            drawRightAligned(g2, total.toString(), layout.totalTop, layout.rowHeight, UIUtil.getLabelForeground())
+        } finally {
+            g2.dispose()
+        }
+    }
+
+    override fun getToolTipText(event: MouseEvent): String? {
+        val layout = computeLayout()
+        if (event.y >= layout.lineY) return "Total: ${items(total)}"
+        val row = layout.rowAt(event.y)
+        return when {
+            row in layout.visibleCounts.indices -> describe(layout.visibleCounts[row])
+            row == layout.visibleCounts.size && layout.hiddenCounts.isNotEmpty() ->
+                layout.hiddenCounts.joinToString("<br>", "<html>", "</html>") { StringUtil.escapeXmlEntities(describe(it)) }
+            else -> null
+        }
+    }
+
+    private fun onClick(y: Int) {
+        val layout = computeLayout()
+        if (y >= layout.lineY) {
+            onFilterChange(null)
+            return
+        }
+        val count = layout.visibleCounts.getOrNull(layout.rowAt(y)) ?: return
+        onFilterChange(if (count.markerKey == filterKey) null else count.markerKey)
+    }
+
+    private fun computeLayout(): Layout {
+        val metrics = getFontMetrics(font)
+        val rowHeight = metrics.height + JBUI.scale(ROW_GAP)
+        val top = insets.top + JBUI.scale(TOP_PADDING)
+        val lineGap = JBUI.scale(LINE_GAP)
+        val totalBlock = 2 * lineGap + 1 + rowHeight
+        val capacity = (height - insets.bottom - top - totalBlock) / rowHeight
+        val visible = visibleCountRows(counts.size, capacity)
+        val rowsHeight = if (visible < counts.size) (visible + 1) * rowHeight else visible * rowHeight
+        val lineY = top + rowsHeight + lineGap
+        return Layout(rowHeight, top, counts.take(visible), counts.drop(visible), lineY, lineY + 1 + lineGap)
+    }
+
+    private fun drawRightAligned(g: Graphics2D, text: String, top: Int, rowHeight: Int, color: Color) {
+        val metrics = g.fontMetrics
+        g.color = color
+        val x = width - insets.right - JBUI.scale(SIDE_PADDING) - metrics.stringWidth(text)
+        g.drawString(text, x, top + (rowHeight - metrics.height) / 2 + metrics.ascent)
+    }
+
+    private fun colorOf(count: MarkerCount): Color =
+        count.marker?.let(TodoVCellRenderer::labelColor) ?: UIUtil.getContextHelpForeground()
+
+    private fun describe(count: MarkerCount): String = "${count.marker?.label ?: "No marker"}: ${items(count.count)}"
+
+    private fun items(count: Int): String = if (count == 1) "1 item" else "$count items"
+
+    companion object {
+        private const val ELLIPSIS = "\u2026"
+        private const val SIDE_PADDING = 6
+        private const val TOP_PADDING = 4
+        private const val ROW_GAP = 2
+        private const val LINE_GAP = 3
+        private const val FILTER_INSET = 2
+        private const val ARC = 6
+
+        /**
+         * Number of count rows that fit [capacity] rows. When [countRows] do not all fit, the ellipsis takes one row:
+         * `visibleCountRows(5, 3) -> 2`.
+         */
+        fun visibleCountRows(countRows: Int, capacity: Int): Int = when {
+            countRows <= capacity -> countRows
+            capacity <= 1 -> 0
+            else -> capacity - 1
+        }
+    }
+}

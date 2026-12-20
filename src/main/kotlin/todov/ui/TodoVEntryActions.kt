@@ -61,6 +61,24 @@ internal class SelectInProjectViewAction : EntryAction("Select in Project View",
     }
 }
 
+/** Makes the marker of the selected entry the filter. [setFilter] takes a [TodoEntry.markerKey]. */
+internal class ShowOnlyMarkerAction(private val setFilter: (String?) -> Unit) :
+    EntryAction("Show Only This Marker", "Hide the items of the other markers") {
+    override fun perform(project: Project, entry: TodoEntry) = setFilter(entry.markerKey)
+}
+
+internal class ShowAllMarkersAction(private val isFiltered: () -> Boolean, private val setFilter: (String?) -> Unit) :
+    DumbAwareAction("Show All Markers", "Clear the marker filter", null) {
+    /** [isFiltered] reads the state of the panel, which lives on the EDT. */
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = isFiltered()
+    }
+
+    override fun actionPerformed(e: AnActionEvent) = setFilter(null)
+}
+
 /**
  * The context menu of the list: the entry actions, then [viewActions].
  * Platform actions read the file and the navigation target from the data context.

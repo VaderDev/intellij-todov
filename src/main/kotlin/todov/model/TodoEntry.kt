@@ -19,8 +19,11 @@ data class TodoEntry(
      */
     val text: String,
 ) {
+    /** Identity of the marker that survives changes of its label and colors. Unmatched entries share one key. */
+    val markerKey: String get() = "${marker?.kind}|${marker?.pattern}"
+
     /** Identity that survives line shifts. The stable shuffle hashes it. */
-    val stableKey: String get() = "${file.url}|${marker?.kind}|${marker?.pattern}|$text"
+    val stableKey: String get() = "${file.url}|$markerKey|$text"
 
     companion object {
         const val UNMATCHED: Int = Int.MAX_VALUE

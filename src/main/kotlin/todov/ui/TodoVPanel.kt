@@ -25,11 +25,13 @@ import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.table.JBTable
 import com.intellij.util.PairFunction
 import com.intellij.util.ui.JBUI
+import todov.core.MarkerCounts
 import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
 import todov.vcs.LineChangeService
+import java.awt.BorderLayout
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
 import java.awt.event.KeyEvent
@@ -37,6 +39,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.AbstractAction
 import javax.swing.JComponent
+import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
 import javax.swing.SwingUtilities
@@ -69,6 +72,11 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         override val actionDescription: String get() = "Open the item in the editor on a single click or a keyboard selection"
     }
 
+    private val countBar = MarkerCountBar(::setMarkerFilter)
+
+    /** [TodoEntry.markerKey] of the only marker the list shows, or null for all markers. */
+    private var markerFilter: String? = null
+
     /** Keeps relative times such as "5 minutes ago" current while nothing else repaints the table. */
     private val repaintTimer = Timer(RELATIVE_TIME_REPAINT_MILLIS) { table.repaint() }
 
@@ -79,7 +87,10 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         setUpTable()
         setUpTitleActions()
         setUpSideToolbar()
-        setContent(ScrollPaneFactory.createScrollPane(table))
+        setContent(JPanel(BorderLayout()).apply {
+            add(countBar, BorderLayout.WEST)
+            add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER)
+        })
 
         service.addListener(object : TodoListService.Listener {
             override fun snapshotChanged(snapshot: TodoListService.Snapshot) = show(snapshot)
@@ -147,7 +158,14 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
                 if (row >= 0) table.selectionModel.setSelectionInterval(row, row)
             }
         })
-        val viewActions = listOf(createColumnActions(), Separator.create(), RefreshTodoVAction(service))
+        val viewActions = listOf(
+            ShowOnlyMarkerAction(::setMarkerFilter),
+            ShowAllMarkersAction({ markerFilter != null }, ::setMarkerFilter),
+            Separator.create(),
+            createColumnActions(),
+            Separator.create(),
+            RefreshTodoVAction(service),
+        )
         PopupHandler.installPopupMenu(table, entryContextActions(viewActions), CONTEXT_POPUP_PLACE)
     }
 
@@ -204,13 +222,31 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         service.setVisible(toolWindow.isVisible)
     }
 
+    private fun setMarkerFilter(markerKey: String?) {
+        markerFilter = markerKey
+        show(service.snapshot)
+    }
+
     private fun show(snapshot: TodoListService.Snapshot) {
+        val counts = MarkerCounts.of(snapshot.entries)
+        // The filter marker has no items left, for example after the last one was done. A filter then only hides the list.
+        if (!snapshot.collecting && counts.none { it.markerKey == markerFilter }) markerFilter = null
+        val filter = markerFilter
+        val entries = if (filter == null) snapshot.entries else snapshot.entries.filter { it.markerKey == filter }
+
         val selectedKey = selectedEntry()?.stableKey
-        model.items = snapshot.entries
-        val row = if (selectedKey == null) -1 else snapshot.entries.indexOfFirst { it.stableKey == selectedKey }
+        model.items = entries
+        val row = if (selectedKey == null) -1 else entries.indexOfFirst { it.stableKey == selectedKey }
         if (row >= 0) table.selectionModel.setSelectionInterval(row, row)
         table.setPaintBusy(snapshot.collecting)
-        table.emptyText.text = if (snapshot.collecting) "Searching for TODO items..." else "No TODO items in this scope"
+        table.emptyText.text = when {
+            snapshot.collecting -> "Searching for TODO items..."
+            filter != null -> "No TODO items of this marker"
+            else -> "No TODO items in this scope"
+        }
+        countBar.font = TodoVCellRenderer.prioFont(table)
+        countBar.setCounts(counts)
+        countBar.filterKey = filter
         updatePrioColumnWidth()
     }
 
