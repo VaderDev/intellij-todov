@@ -4,7 +4,7 @@
     <name>TODO V</name>
     <vendor url="https://github.com/VaderDev">VaderDev</vendor>
     <description><![CDATA[
-        <p>A TODO tool window that lists TODO items in one flat list, sorted by a priority order that you configure.</p>
+        <p>Lists TODO items in priority order.</p>
 
         <ul>
             <li><b>Marker order</b>: Settings | Tools | TODO V sets the priority of each marker, such as

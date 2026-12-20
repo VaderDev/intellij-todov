@@ -1,9 +1,8 @@
 # TODO V
 
-![TODO V: TODO items, sorted by your priorities](docs/banner.png)
+![TODO V: list TODO items in priority order](docs/banner.png)
 
-TODO V is a plugin for IntelliJ-based IDEs, made for CLion. It adds a tool window that lists TODO items in one flat
-list. The list sorts by a priority order of markers that you configure, then by a secondary sort inside each marker.
+TODO V is an IntelliJ plugin to list TODO items in priority order. It is made for CLion.
 
 ```
 !!!   crash on empty config              src/app/config.cpp:12    2 days ago

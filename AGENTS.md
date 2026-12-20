@@ -1,7 +1,8 @@
 # TODO V
 
-TODO V is an IntelliJ Platform plugin in Kotlin, made for CLion 2025.1 and newer. Its tool window lists TODO items and
-Git conflict blocks in one flat list. The list sorts by a configurable marker order, then by a secondary sort.
+TODO V is an IntelliJ plugin to list TODO items in priority order, made for CLion 2025.1 and newer. It is written in
+Kotlin. Its tool window lists TODO items and Git conflict blocks in one flat list. The list sorts by a configurable
+marker order, then by a secondary sort.
 
 - Plugin name: "TODO V". Plugin ID: `com.github.vaderdev.todov`. The Marketplace keys the plugin by its ID, so MUST NOT
   change it.
