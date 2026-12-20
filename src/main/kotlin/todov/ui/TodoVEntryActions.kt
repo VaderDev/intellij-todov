@@ -61,13 +61,13 @@ internal class SelectInProjectViewAction : EntryAction("Select in Project View",
     }
 }
 
-/** Makes the marker of the selected entry the filter. [setFilter] takes a [TodoEntry.markerKey]. */
-internal class ShowOnlyMarkerAction(private val setFilter: (String?) -> Unit) :
+/** Makes the marker of the selected entry the only filter marker. */
+internal class ShowOnlyMarkerAction(private val setFilter: (MarkerFilter) -> Unit) :
     EntryAction("Show Only This Marker", "Hide the items of the other markers") {
-    override fun perform(project: Project, entry: TodoEntry) = setFilter(entry.markerKey)
+    override fun perform(project: Project, entry: TodoEntry) = setFilter(MarkerFilter(setOf(entry.markerKey)))
 }
 
-internal class ShowAllMarkersAction(private val isFiltered: () -> Boolean, private val setFilter: (String?) -> Unit) :
+internal class ShowAllMarkersAction(private val isFiltered: () -> Boolean, private val setFilter: (MarkerFilter) -> Unit) :
     DumbAwareAction("Show All Markers", "Clear the marker filter", null) {
     /** [isFiltered] reads the state of the panel, which lives on the EDT. */
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
@@ -76,7 +76,7 @@ internal class ShowAllMarkersAction(private val isFiltered: () -> Boolean, priva
         e.presentation.isEnabled = isFiltered()
     }
 
-    override fun actionPerformed(e: AnActionEvent) = setFilter(null)
+    override fun actionPerformed(e: AnActionEvent) = setFilter(MarkerFilter.ALL)
 }
 
 /**

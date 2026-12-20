@@ -77,8 +77,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
 
     private val countBar = MarkerCountBar(::setMarkerFilter)
 
-    /** [TodoEntry.markerKey] of the only marker the list shows, or null for all markers. */
-    private var markerFilter: String? = null
+    private var markerFilter = MarkerFilter.ALL
 
     /** Keeps relative times such as "5 minutes ago" current while nothing else repaints the table. */
     private val repaintTimer = Timer(RELATIVE_TIME_REPAINT_MILLIS) { table.repaint() }
@@ -160,7 +159,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         })
         val viewActions = listOf(
             ShowOnlyMarkerAction(::setMarkerFilter),
-            ShowAllMarkersAction({ markerFilter != null }, ::setMarkerFilter),
+            ShowAllMarkersAction({ markerFilter.isActive }, ::setMarkerFilter),
             Separator.create(),
             createColumnActions(),
             Separator.create(),
@@ -229,17 +228,17 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         service.setVisible(toolWindow.isVisible)
     }
 
-    private fun setMarkerFilter(markerKey: String?) {
-        markerFilter = markerKey
+    private fun setMarkerFilter(filter: MarkerFilter) {
+        markerFilter = filter
         show(service.snapshot)
     }
 
     private fun show(snapshot: TodoListService.Snapshot) {
         val counts = MarkerCounts.of(snapshot.entries)
-        // The filter marker has no items left, for example after the last one was done. A filter then only hides the list.
-        if (!snapshot.collecting && counts.none { it.markerKey == markerFilter }) markerFilter = null
+        // A filter marker can have no items left, for example after the last one was done. It then only hides items.
+        if (!snapshot.collecting) markerFilter = markerFilter.retain(counts.map { it.markerKey })
         val filter = markerFilter
-        val entries = if (filter == null) snapshot.entries else snapshot.entries.filter { it.markerKey == filter }
+        val entries = if (filter.isActive) snapshot.entries.filter { filter.accepts(it.markerKey) } else snapshot.entries
 
         val selectedKey = selectedEntry()?.stableKey
         model.items = entries
@@ -249,7 +248,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         table.emptyText.text = when {
             snapshot.collecting -> "Searching for TODO items..."
             snapshot.failure != null -> "The search failed: ${snapshot.failure}"
-            filter != null -> "No TODO items of this marker"
+            filter.isActive -> "No TODO items of the filter markers"
             else -> "No TODO items in this scope"
         }
         if (!snapshot.collecting && snapshot.failure != null) {
@@ -257,7 +256,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         }
         countBar.font = TodoVCellRenderer.prioFont(table)
         countBar.setCounts(counts)
-        countBar.filterKey = filter
+        countBar.filter = filter
         updatePrioColumnWidth()
     }
 
