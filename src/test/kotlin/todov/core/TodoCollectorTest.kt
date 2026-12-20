@@ -85,9 +85,9 @@ class TodoCollectorTest : BasePlatformTestCase() {
         assertEquals(
             setOf(
                 "0:P1:fix overflow",
-                "1:!:crash on start",
-                "2:?:why is this slow",
-                "3:<:refactor later",
+                "1:!!!:crash on start",
+                "2:???:why is this slow",
+                "3:<<<:refactor later",
                 "4:P2:tidy up",
                 "5:-:FIXME unmatched thing",
                 "6:-:todo lower case",
@@ -129,7 +129,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
 
         val entries = collect(GlobalSearchScope.filesScope(project, listOf(inside)))
 
-        assertEquals(setOf("0:!:inside", "1:C:ours"), entries.describe(inside))
+        assertEquals(setOf("0:!!!:inside", "1:C:ours"), entries.describe(inside))
         assertEquals(emptySet<String>(), entries.describe(outside))
     }
 
@@ -138,7 +138,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
         val markers = MarkerSpec.defaults().filter { it.kind != MarkerKind.CONFLICT }
 
         // The .txt file is one comment, so the conflict line is a plain `<<<` TODO item here.
-        assertEquals(setOf("0:<:<<<< HEAD", "1:!:x"), collect(markers = markers).describe(file))
+        assertEquals(setOf("0:<<<:<<<< HEAD", "1:!!!:x"), collect(markers = markers).describe(file))
     }
 
     fun `test sees unsaved document changes`() {

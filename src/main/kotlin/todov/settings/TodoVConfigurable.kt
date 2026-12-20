@@ -12,6 +12,8 @@ import com.intellij.openapi.ui.ComboBox
 import com.intellij.psi.search.TodoPattern
 import com.intellij.ui.ColorChooserService
 import com.intellij.ui.ColoredTableCellRenderer
+import com.intellij.ui.JBIntSpinner
+import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.TableUtil
 import com.intellij.ui.ToolbarDecorator
@@ -27,6 +29,7 @@ import com.intellij.util.ui.ListTableModel
 import todov.core.MarkerPatterns
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
+import todov.model.PrioStyle
 import java.awt.Color
 import java.awt.Component
 import java.awt.event.MouseEvent
@@ -36,11 +39,23 @@ import javax.swing.JComponent
 import javax.swing.JTable
 import javax.swing.table.TableCellEditor
 import javax.swing.table.TableCellRenderer
+import kotlin.reflect.KMutableProperty1
 
 /** Settings > Tools > TODO V: the marker order. */
 class TodoVConfigurable : Configurable {
-    private val model = ListTableModel<MarkerSpec>(MarkerColumn(), LabelColumn(), ColorColumn())
+    private val model = ListTableModel<MarkerSpec>(
+        MarkerColumn(),
+        LabelColumn(),
+        ColorColumn("Light theme", MarkerSpec::lightColor),
+        ColorColumn("Dark theme", MarkerSpec::darkColor),
+    )
     private var table: TableView<MarkerSpec>? = null
+    private val gradientOpacitySpinner =
+        JBIntSpinner(TodoVSettings.DEFAULT_GRADIENT_OPACITY, 0, TodoVSettings.MAX_GRADIENT_OPACITY)
+    private val prioStyleCombo = ComboBox(PrioStyle.entries.toTypedArray()).apply {
+        renderer = SimpleListCellRenderer.create("") { it.displayName }
+        addActionListener { updateOpacityEnabled() }
+    }
 
     /** The TODO patterns of Settings > Editor > TODO, read when the page opens or resets. */
     private var registeredPatterns: Array<TodoPattern> = emptyArray()
@@ -54,7 +69,7 @@ class TodoVConfigurable : Configurable {
         }
         this.table = table
         val decorator = ToolbarDecorator.createDecorator(table, object : ElementProducer<MarkerSpec> {
-            override fun createElement() = MarkerSpec(MarkerKind.TODO_PATTERN, "", "", NEW_MARKER_COLOR)
+            override fun createElement() = MarkerSpec(MarkerKind.TODO_PATTERN, "", "", NEW_MARKER_COLOR, NEW_MARKER_COLOR)
             override fun canCreateElement() = true
         })
             .setRemoveActionUpdater { table.selectedObjects.none { it.kind == MarkerKind.CONFLICT } }
@@ -68,6 +83,13 @@ class TodoVConfigurable : Configurable {
             row {
                 cell(decorator.createPanel()).align(Align.FILL)
             }.resizableRow()
+            row("Prio colors:") {
+                cell(prioStyleCombo)
+            }
+            row("Gradient opacity:") {
+                cell(gradientOpacitySpinner)
+                label("%")
+            }
             row {
                 comment(
                     "TODO V sorts TODO items in this order. A warning icon marks a marker " +
@@ -77,7 +99,18 @@ class TodoVConfigurable : Configurable {
         }
     }
 
-    override fun isModified(): Boolean = model.items != TodoVSettings.getInstance().markers
+    override fun isModified(): Boolean {
+        val settings = TodoVSettings.getInstance()
+        return model.items != settings.markers ||
+            selectedPrioStyle() != settings.prioStyle ||
+            gradientOpacitySpinner.number != settings.gradientOpacity
+    }
+
+    private fun selectedPrioStyle(): PrioStyle = prioStyleCombo.selectedItem as PrioStyle
+
+    private fun updateOpacityEnabled() {
+        gradientOpacitySpinner.isEnabled = selectedPrioStyle() == PrioStyle.GRADIENT
+    }
 
     override fun apply() {
         table?.let { TableUtil.stopEditing(it) }
@@ -89,11 +122,16 @@ class TodoVConfigurable : Configurable {
             throw ConfigurationException("Every row needs a label for the Prio column.")
         }
         TodoVSettings.getInstance().markers = items
+        TodoVSettings.getInstance().prioStyle = selectedPrioStyle()
+        TodoVSettings.getInstance().gradientOpacity = gradientOpacitySpinner.number
     }
 
     override fun reset() {
         registeredPatterns = TodoConfiguration.getInstance().todoPatterns
         setItems(TodoVSettings.getInstance().markers)
+        prioStyleCombo.selectedItem = TodoVSettings.getInstance().prioStyle
+        gradientOpacitySpinner.number = TodoVSettings.getInstance().gradientOpacity
+        updateOpacityEnabled()
     }
 
     override fun disposeUIResources() {
@@ -150,7 +188,8 @@ class TodoVConfigurable : Configurable {
         override fun getPreferredStringValue(): String = "Label__"
     }
 
-    private class ColorColumn : ColumnInfo<MarkerSpec, Int>("Color") {
+    /** Edits the label color that [color] selects. */
+    private class ColorColumn(name: String, private val color: KMutableProperty1<MarkerSpec, Int>) : ColumnInfo<MarkerSpec, Int>(name) {
         private val renderer = object : ColoredTableCellRenderer() {
             override fun customizeCellRenderer(table: JTable, value: Any?, selected: Boolean, hasFocus: Boolean, row: Int, column: Int) {
                 val rgb = value as? Int ?: return
@@ -159,12 +198,12 @@ class TodoVConfigurable : Configurable {
             }
         }
 
-        override fun valueOf(item: MarkerSpec): Int = item.color
+        override fun valueOf(item: MarkerSpec): Int = color.get(item)
 
         override fun isCellEditable(item: MarkerSpec): Boolean = true
 
         override fun setValue(item: MarkerSpec, value: Int?) {
-            if (value != null) item.color = value
+            if (value != null) color.set(item, value)
         }
 
         override fun getRenderer(item: MarkerSpec): TableCellRenderer = renderer
@@ -186,7 +225,7 @@ class TodoVConfigurable : Configurable {
             rgb = value as? Int ?: 0
             // The chooser is modal. It opens after the table has installed this editor, so stopCellEditing can remove it.
             ApplicationManager.getApplication().invokeLater({
-                val chosen = ColorChooserService.instance.showDialog(table, "Badge Color", Color(rgb))
+                val chosen = ColorChooserService.instance.showDialog(table, "Label Color", Color(rgb))
                 if (chosen != null) {
                     rgb = chosen.rgb and RGB_MASK
                     stopCellEditing()

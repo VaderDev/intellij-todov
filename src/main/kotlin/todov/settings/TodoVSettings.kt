@@ -9,13 +9,18 @@ import com.intellij.openapi.components.service
 import com.intellij.util.messages.Topic
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
+import todov.model.PrioStyle
 
-/** Application-wide marker order. Publishes [TOPIC] after a change. */
+/** Application-wide marker order and Prio appearance. Publishes [TOPIC] after a change. */
 @Service(Service.Level.APP)
 @State(name = "TodoVSettings", storages = [Storage("todov.xml")])
 class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
     class State {
         var markers: MutableList<MarkerSpec> = MarkerSpec.defaults().toMutableList()
+        var prioStyle: PrioStyle = PrioStyle.TEXT
+
+        /** Opacity of the marker color at the start of the Prio gradient, in percent. */
+        var gradientOpacity: Int = DEFAULT_GRADIENT_OPACITY
     }
 
     private var state = State()
@@ -30,18 +35,40 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
             replaceMarkers(value)
         }
 
+    var prioStyle: PrioStyle
+        get() = state.prioStyle
+        set(value) {
+            if (value == state.prioStyle) return
+            state.prioStyle = value
+            publisher().prioAppearanceChanged()
+        }
+
+    /** In percent. The setter clamps it to 0..[MAX_GRADIENT_OPACITY]. */
+    var gradientOpacity: Int
+        get() = state.gradientOpacity
+        set(value) {
+            val clamped = value.coerceIn(0, MAX_GRADIENT_OPACITY)
+            if (clamped == state.gradientOpacity) return
+            state.gradientOpacity = clamped
+            publisher().prioAppearanceChanged()
+        }
+
     override fun getState(): State = state
 
     override fun loadState(state: State) {
         replaceMarkers(state.markers)
+        prioStyle = state.prioStyle
+        gradientOpacity = state.gradientOpacity
     }
 
     private fun replaceMarkers(value: List<MarkerSpec>) {
         val normalized = normalize(value)
         if (normalized == state.markers) return
-        state = State().apply { markers = normalized.toMutableList() }
-        ApplicationManager.getApplication().messageBus.syncPublisher(TOPIC).markersChanged()
+        state.markers = normalized.toMutableList()
+        publisher().markersChanged()
     }
+
+    private fun publisher(): TodoVSettingsListener = ApplicationManager.getApplication().messageBus.syncPublisher(TOPIC)
 
     companion object {
         @Topic.AppLevel
@@ -49,29 +76,55 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
 
         fun getInstance(): TodoVSettings = service()
 
+        const val DEFAULT_GRADIENT_OPACITY: Int = 50
+        const val MAX_GRADIENT_OPACITY: Int = 100
+
+        /** Color of a marker without a stored color and without a default marker of the same kind and pattern. */
+        private const val FALLBACK_COLOR = 0x808080
+
         /**
-         * Returns copies of [markers] with exactly one CONFLICT marker.
+         * Returns copies of [markers] with exactly one CONFLICT marker and no unset color.
          * An empty list gives [MarkerSpec.defaults]. A missing CONFLICT marker goes on top. Later duplicates are dropped.
+         * An unset color comes from the default marker with the same kind and pattern, else from the other color.
          */
         fun normalize(markers: List<MarkerSpec>): List<MarkerSpec> {
             if (markers.isEmpty()) return MarkerSpec.defaults()
+            val defaults = MarkerSpec.defaults()
             val result = mutableListOf<MarkerSpec>()
             var hasConflict = false
             for (marker in markers) {
                 if (marker.kind == MarkerKind.CONFLICT) {
                     if (hasConflict) continue
                     hasConflict = true
-                    result += marker.copy(pattern = "")
+                    result += withColors(marker.copy(pattern = ""), defaults)
                 } else {
-                    result += marker.copy()
+                    result += withColors(marker.copy(), defaults)
                 }
             }
-            if (!hasConflict) result.add(0, MarkerSpec.defaults().first { it.kind == MarkerKind.CONFLICT })
+            if (!hasConflict) result.add(0, defaults.first { it.kind == MarkerKind.CONFLICT })
             return result
+        }
+
+        private fun withColors(marker: MarkerSpec, defaults: List<MarkerSpec>): MarkerSpec {
+            if (marker.lightColor != MarkerSpec.UNSET_COLOR && marker.darkColor != MarkerSpec.UNSET_COLOR) return marker
+            val default = defaults.firstOrNull { it.kind == marker.kind && it.pattern == marker.pattern }
+            fun fill(own: Int, fromDefault: Int?, other: Int): Int = when {
+                own != MarkerSpec.UNSET_COLOR -> own
+                fromDefault != null -> fromDefault
+                other != MarkerSpec.UNSET_COLOR -> other
+                else -> FALLBACK_COLOR
+            }
+            return marker.copy(
+                lightColor = fill(marker.lightColor, default?.lightColor, marker.darkColor),
+                darkColor = fill(marker.darkColor, default?.darkColor, marker.lightColor),
+            )
         }
     }
 }
 
-fun interface TodoVSettingsListener {
-    fun markersChanged()
+interface TodoVSettingsListener {
+    fun markersChanged() {}
+
+    /** The Prio style or the gradient opacity changed. */
+    fun prioAppearanceChanged() {}
 }

@@ -3,6 +3,7 @@ package todov.ui
 import com.intellij.ide.util.scopeChooser.ScopeChooserCombo
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.Separator
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
@@ -22,6 +23,7 @@ import com.intellij.util.ui.JBUI
 import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
+import todov.settings.TodoVSettingsListener
 import todov.vcs.EditTimeService
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
@@ -51,6 +53,12 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
             override fun snapshotChanged(snapshot: TodoListService.Snapshot) = show(snapshot)
             override fun editTimesChanged() = table.repaint()
         }, this)
+        ApplicationManager.getApplication().messageBus.connect(this).subscribe(TodoVSettings.TOPIC, object : TodoVSettingsListener {
+            override fun prioAppearanceChanged() {
+                updatePrioColumnWidth()
+                table.repaint()
+            }
+        })
         project.messageBus.connect(this).subscribe(ToolWindowManagerListener.TOPIC, object : ToolWindowManagerListener {
             override fun stateChanged(toolWindowManager: ToolWindowManager) = updateVisibility()
             override fun toolWindowShown(shownToolWindow: ToolWindow) = updateVisibility()
@@ -134,11 +142,9 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         updatePrioColumnWidth()
     }
 
-    /** Fixed width that fits the badge and the longest marker label. */
     private fun updatePrioColumnWidth() {
-        val metrics = table.getFontMetrics(table.font)
-        val textWidth = TodoVSettings.getInstance().markers.maxOf { metrics.stringWidth(it.label) }
-        val width = MarkerBadgeIcon.of(0).iconWidth + textWidth + JBUI.scale(PRIO_PADDING)
+        val settings = TodoVSettings.getInstance()
+        val width = TodoVCellRenderer.prioWidth(table, settings.markers, settings.prioStyle)
         columnOf(TodoVColumn.PRIO).apply {
             minWidth = width
             maxWidth = width
@@ -165,8 +171,5 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         private const val TEXT_WIDTH = 600
         private const val LOCATION_WIDTH = 200
         private const val LAST_CHANGE_WIDTH = 140
-
-        /** Space for the icon-text gap and the cell insets of the Prio column. */
-        private const val PRIO_PADDING = 16
     }
 }

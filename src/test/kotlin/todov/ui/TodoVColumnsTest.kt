@@ -34,7 +34,7 @@ class TodoVColumnsTest : BasePlatformTestCase() {
     }
 
     fun testBadgePaintsMarkerColor() {
-        val icon = MarkerBadgeIcon.of(0xE53935)
+        val icon = MarkerBadgeIcon(Color(0xE53935))
         assertTrue(icon.iconWidth > 0)
         assertEquals(icon.iconWidth, icon.iconHeight)
 

@@ -40,8 +40,5 @@ class MarkerBadgeIcon(private val color: Color) : Icon {
 
         /** Keeps light badges visible on light themes and dark badges on dark themes. */
         private val OUTLINE = JBColor(Color(0, 0, 0, 0x50), Color(255, 255, 255, 0x50))
-
-        /** [rgb] is 0xRRGGBB. */
-        fun of(rgb: Int): MarkerBadgeIcon = MarkerBadgeIcon(Color(rgb and 0xFFFFFF))
     }
 }

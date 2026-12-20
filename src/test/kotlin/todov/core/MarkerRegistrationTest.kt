@@ -21,6 +21,6 @@ class MarkerRegistrationTest : BasePlatformTestCase() {
         assertFalse(MarkerPatterns.isRegistered(marker(""), todo))
         assertFalse(MarkerPatterns.isRegistered(marker("TODO P1"), arrayOf(pattern("\\btodo\\b.*", caseSensitive = true))))
         assertTrue(MarkerPatterns.isRegistered(marker("!!!"), arrayOf(pattern("\\!\\!\\!.*", caseSensitive = true))))
-        assertTrue(MarkerPatterns.isRegistered(MarkerSpec(MarkerKind.CONFLICT, "", "C", 0), emptyArray()))
+        assertTrue(MarkerPatterns.isRegistered(MarkerSpec(MarkerKind.CONFLICT, "", "C", 0, 0), emptyArray()))
     }
 }

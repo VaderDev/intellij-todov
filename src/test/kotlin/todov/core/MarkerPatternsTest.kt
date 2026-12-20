@@ -38,8 +38,8 @@ class MarkerPatternsTest {
     fun `index of picks the marker whose literal starts the text`() {
         assertEquals("P1", labelOf("TODO P1: fix"))
         assertEquals("P2", labelOf("TODO P2"))
-        assertEquals("!", labelOf("!!!crash"))
-        assertEquals("<", labelOf("<<<< HEAD"))
+        assertEquals("!!!", labelOf("!!!crash"))
+        assertEquals("<<<", labelOf("<<<< HEAD"))
         assertEquals(null, labelOf("TODO P10 later"))
         assertEquals(null, labelOf("TODO fix"))
         assertEquals(null, labelOf("fix TODO P1"))
@@ -53,7 +53,7 @@ class MarkerPatternsTest {
         assertEquals(1, MarkerPatterns.indexOf(markers, "TODO P1 B", ignoreCase = false))
         assertEquals(2, MarkerPatterns.indexOf(markers, "TODO P1 A", ignoreCase = false))
         assertEquals(0, MarkerPatterns.indexOf(markers, "TODO x", ignoreCase = false))
-        assertEquals(-1, MarkerPatterns.indexOf(listOf(MarkerSpec(MarkerKind.CONFLICT, "", "C", 0), marker("")), "x", false))
+        assertEquals(-1, MarkerPatterns.indexOf(listOf(MarkerSpec(MarkerKind.CONFLICT, "", "C", 0, 0), marker("")), "x", false))
     }
 
     @Test

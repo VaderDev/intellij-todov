@@ -87,7 +87,9 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         }
 
         val appConnection = ApplicationManager.getApplication().messageBus.connect(this)
-        appConnection.subscribe(TodoVSettings.TOPIC, TodoVSettingsListener { requestCollect() })
+        appConnection.subscribe(TodoVSettings.TOPIC, object : TodoVSettingsListener {
+            override fun markersChanged() = requestCollect()
+        })
         appConnection.subscribe(IndexPatternProvider.INDEX_PATTERNS_CHANGED, PropertyChangeListener { requestCollect() })
         project.messageBus.connect(this).subscribe(DumbService.DUMB_MODE, object : DumbService.DumbModeListener {
             override fun exitDumbMode() = requestCollect()
