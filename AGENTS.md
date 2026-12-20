@@ -1,7 +1,13 @@
 # TODO V
 
-TODO V is an IntelliJ Platform plugin in Kotlin for CLion 2025.1 and newer. Its tool window lists TODO items and Git
-conflict blocks in one flat list. The list sorts by a configurable marker order, then by a secondary sort.
+TODO V is an IntelliJ Platform plugin in Kotlin, made for CLion 2025.1 and newer. Its tool window lists TODO items and
+Git conflict blocks in one flat list. The list sorts by a configurable marker order, then by a secondary sort.
+
+- Plugin name: "TODO V". Plugin ID: `com.github.vaderdev.todov`. The Marketplace keys the plugin by its ID, so MUST NOT
+  change it.
+- Project name: "IntelliJ TODO V", `intellij-todov` in Gradle and on GitHub: https://github.com/VaderDev/intellij-todov.
+- The Kotlin package is `todov`.
+- License: MIT.
 
 ## Terms
 
@@ -13,6 +19,8 @@ conflict blocks in one flat list. The list sorts by a configurable marker order,
 - **Conflict block**: a Git conflict, found by its `<<<<<<<` line.
 - **Last change**: the last VCS change of a line, from blame (`LineChange`): time, author, revision and message.
 - **Count bar**: the lower part of the left bar, under the view toggles: the number of entries per marker and the total (`MarkerCountBar`).
+- **Unmatched entry**: a TODO item whose text starts with no marker, such as a `FIXME`. It sorts last and has no label.
+- **Prio style**: how the Prio column shows the marker color: text, badge or gradient (`PrioStyle`).
 - **Marker filter**: the markers that the list shows (`MarkerFilter`), all when it is empty. A click on a count shows
   only its marker. Ctrl+click adds or removes it. Shift+click shows the range from the last clicked marker,
   Ctrl+Shift+click adds it. The context menu also sets it. It is not stored. With two or more markers, the Prio column
@@ -30,6 +38,8 @@ All code is under `src/main/kotlin/todov/`.
 | `ui` | Tool window, table columns, toolbar actions, `TodoListService` (refresh and sort). |
 | `vcs` | `LineChangeService`: blame per file, cached, with line mapping for uncommitted edits. |
 
+`src/main/resources/META-INF` holds `plugin.xml` and the Marketplace icons `pluginIcon.svg` and `pluginIcon_dark.svg`.
+
 ## Build
 
 The user builds on the Windows host in the same checkout, with the default directories: `build/`, `.gradle/`,
@@ -39,7 +49,9 @@ locks and the configuration cache.
 - In the Linux container, MUST build with `scripts/sandbox-gradlew.sh`. MUST NOT run `./gradlew` directly. The script
   keeps all build state in `$TMPDIR/todov-build` (default `/tmp/todov-build`).
 - Build and test: `scripts/sandbox-gradlew.sh buildPlugin test --console=plain`.
-- The plugin zip is in `/tmp/todov-build/build/distributions/`.
+- The plugin zip is `/tmp/todov-build/build/distributions/intellij-todov-<version>.zip`.
+- `verifyPlugin` runs the Plugin Verifier against the recommended IDEs. It downloads about 6 IDEs, so run it before a
+  release, not after every change.
 - MUST NOT create or delete the default directories in the checkout. They belong to the host build.
 
 ## Platform constraints
@@ -49,6 +61,8 @@ locks and the configuration cache.
 - Kotlin `apiVersion` and `languageVersion` are 2.1, because 2025.1 bundles Kotlin 2.1. Do not use newer standard
   library API. The warning "Language version 2.1 is deprecated" is expected.
 - Use public platform API. Check new calls for `@ApiStatus.Internal` and `@ApiStatus.Experimental`.
+- Kotlin compiles with `jvmDefault` NO_COMPATIBILITY. Without it, a class that implements a platform interface gets
+  bridge methods that call internal default methods, and the verifier reports them.
 - `buildSearchableOptions` is off. It starts a full IDE, which fails in the container.
 
 ## Tests
@@ -63,6 +77,21 @@ locks and the configuration cache.
 - `TodoSorter` calls `lineChange` only for the last change sorts, because a call can start a VCS blame.
 - The settings always hold exactly one CONFLICT marker. `TodoVSettings.normalize` enforces it.
 - Increment `ConflictFileIndex.getVersion` when its indexer changes, so the IDE rebuilds the index.
+- The stored settings hold the enum constant names, the `MarkerSpec` fields and the `@State` names. Keep them, or the
+  settings of existing users get lost after an update.
+
+## Docs
+
+- `README.md` documents every user-visible feature and how it works. Update it in the same commit as a feature change.
+- The `<description>` in `plugin.xml` is the Marketplace page. Keep its feature list in step with the README.
+
+## Release
+
+1. Run `scripts/sandbox-gradlew.sh buildPlugin test verifyPlugin --console=plain`. The verifier MUST report every IDE
+   as compatible, with no internal API usages. The Marketplace review flags internal API.
+2. Set `version` in `build.gradle.kts`.
+3. Set the `<change-notes>` in `plugin.xml`.
+4. Commit as "Mark version as vX.Y.Z" and create the annotated tag `vX.Y.Z`.
 
 ## Git
 
