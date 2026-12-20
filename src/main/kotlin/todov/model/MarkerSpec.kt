@@ -27,8 +27,8 @@ data class MarkerSpec(
         fun defaults(): List<MarkerSpec> = listOf(
             MarkerSpec(MarkerKind.CONFLICT, "", "Git", 0x8250DF, 0xB392F0),
             MarkerSpec(MarkerKind.TODO_PATTERN, "!!!", "!!!", 0xC4432B, 0xE8714F),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "???", "???", 0x9A7000, 0xFDD835),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<<<", 0x6E7A00, 0x8ACA3F),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "???", "???", 0xB85C00, 0xFF9E3D),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<<<", 0x8F8000, 0xF2D847),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P1", "P1", 0x0A78C8, 0x1A9BFF),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P2", "P2", 0x2677B4, 0x3A9BE6),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P3", "P3", 0x3874A0, 0x5299CE),
