@@ -10,7 +10,6 @@ import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.openapi.wm.ex.ToolWindowEx
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.psi.search.ProjectScope
 import com.intellij.ui.Cell
@@ -98,21 +97,22 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     }
 
     /**
-     * The actions sit in the title bar, so the list gets the whole content area.
-     * Tab actions follow the title on the left and stay visible. Title actions sit on the right and can hide until hover.
+     * Puts the actions in the title bar, so the list gets the whole content area.
+     * Title actions, not tab actions: tab actions do not show for a tool window with one unnamed content.
+     * Title actions hide until hover unless "Always show tool window header icons" is on in Advanced Settings.
      */
     private fun setUpTitleActions() {
-        val actions = arrayOf(
-            ScopeComboAction(scopeCombo),
-            RefreshTodoVAction(service),
-            Separator.create(),
-            SecondarySortAction(viewState, service),
-            ReshuffleAction(viewState, service),
-            Separator.create(),
-            OpenTodoVSettingsAction(project),
+        toolWindow.setTitleActions(
+            listOf(
+                ScopeComboAction(scopeCombo),
+                RefreshTodoVAction(service),
+                Separator.create(),
+                SecondarySortAction(viewState, service),
+                ReshuffleAction(viewState, service),
+                Separator.create(),
+                OpenTodoVSettingsAction(project),
+            ),
         )
-        val toolWindowEx = toolWindow as? ToolWindowEx
-        if (toolWindowEx != null) toolWindowEx.setTabActions(*actions) else toolWindow.setTitleActions(actions.toList())
     }
 
     private fun setUpScopeCombo() {
