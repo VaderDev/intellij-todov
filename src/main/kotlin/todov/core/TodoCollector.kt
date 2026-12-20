@@ -41,14 +41,17 @@ class TodoCollector(private val project: Project) {
     }
 
     private suspend fun collectTodos(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
+        // CLion 2026.3 scans the files for the TODO index on several threads, which requires a progress indicator.
         val files = smartReadAction(project) {
-            val result = mutableListOf<VirtualFile>()
-            PsiTodoSearchHelper.getInstance(project).processFilesWithTodoItems { psiFile ->
-                ProgressManager.checkCanceled()
-                psiFile.virtualFile?.takeIf { scope.contains(it) }?.let(result::add)
-                true
+            runUnderJobIndicator {
+                val result = mutableListOf<VirtualFile>()
+                PsiTodoSearchHelper.getInstance(project).processFilesWithTodoItems { psiFile ->
+                    ProgressManager.checkCanceled()
+                    psiFile.virtualFile?.takeIf { scope.contains(it) }?.let(result::add)
+                    true
+                }
+                result
             }
-            result
         }
 
         // One read action per file keeps each one short, so typing in the editor does not restart the whole search.
