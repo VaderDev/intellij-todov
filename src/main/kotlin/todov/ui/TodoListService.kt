@@ -9,7 +9,6 @@ import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.waitForSmartMode
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiTreeAnyChangeAbstractAdapter
@@ -181,7 +180,6 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         var failureMessage: String? = null
         try {
             publish(snapshot.entries)
-            project.waitForSmartMode()
             val markers = TodoVSettings.getInstance().markers
             val entries = withContext(Dispatchers.Default) { project.service<TodoCollector>().collect(scope, markers) }
             collected = entries

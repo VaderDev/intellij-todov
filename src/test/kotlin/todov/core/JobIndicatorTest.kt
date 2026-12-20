@@ -1,6 +1,5 @@
 package todov.core
 
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import kotlinx.coroutines.CompletableDeferred
@@ -14,7 +13,7 @@ import kotlinx.coroutines.withTimeout
 class JobIndicatorTest : BasePlatformTestCase() {
     fun testReadActionGetsAnIndicator() = runBlocking {
         val hasIndicator = withContext(Dispatchers.Default) {
-            readAction { runUnderJobIndicator { ProgressManager.getInstance().progressIndicator != null } }
+            runUnderJobIndicator { ProgressManager.getInstance().progressIndicator != null }
         }
         assertTrue(hasIndicator)
     }
@@ -22,11 +21,9 @@ class JobIndicatorTest : BasePlatformTestCase() {
     fun testCancelledJobStopsTheAction() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val job = launch(Dispatchers.Default) {
-            readAction {
-                runUnderJobIndicator {
-                    started.complete(Unit)
-                    while (true) ProgressManager.checkCanceled()
-                }
+            runUnderJobIndicator {
+                started.complete(Unit)
+                while (true) ProgressManager.checkCanceled()
             }
         }
         withTimeout(TIMEOUT_MILLIS) {

@@ -1,4 +1,5 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
@@ -18,6 +19,9 @@ kotlin {
         // The oldest supported IDE (2025.1) bundles Kotlin 2.1. Newer API or language features fail there at runtime.
         apiVersion.set(KotlinVersion.KOTLIN_2_1)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)
+        // Default interface methods instead of DefaultImpls bridges. A bridge in a class overrides and calls every
+        // default method of a platform interface, which the Plugin Verifier reports as use of internal API.
+        jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
     }
 }
 
@@ -39,6 +43,12 @@ intellijPlatform {
         ideaVersion {
             sinceBuild = "251"
             untilBuild = provider { null }
+        }
+    }
+
+    pluginVerification {
+        ides {
+            recommended()
         }
     }
 }

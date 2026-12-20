@@ -38,6 +38,7 @@ import java.awt.event.MouseEvent
 import java.util.EventObject
 import javax.swing.DefaultCellEditor
 import javax.swing.JComponent
+import javax.swing.JList
 import javax.swing.JTable
 import javax.swing.table.TableCellEditor
 import javax.swing.table.TableCellRenderer
@@ -55,7 +56,11 @@ class TodoVConfigurable : Configurable {
     private val gradientOpacitySpinner =
         JBIntSpinner(TodoVSettings.DEFAULT_GRADIENT_OPACITY, 0, TodoVSettings.MAX_GRADIENT_OPACITY)
     private val prioStyleCombo = ComboBox(PrioStyle.entries.toTypedArray()).apply {
-        renderer = SimpleListCellRenderer.create("") { it.displayName }
+        renderer = object : SimpleListCellRenderer<PrioStyle>() {
+            override fun customize(list: JList<out PrioStyle>, value: PrioStyle?, index: Int, selected: Boolean, hasFocus: Boolean) {
+                text = value?.displayName.orEmpty()
+            }
+        }
     }
 
     /** The TODO patterns of Settings > Editor > TODO, read when the page opens or resets. */

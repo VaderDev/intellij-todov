@@ -1,5 +1,6 @@
 package todov.core
 
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.components.Service
@@ -18,6 +19,7 @@ import com.intellij.psi.search.TodoItem
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 import todov.model.TodoEntry
+import java.util.concurrent.Callable
 
 /** Finds TODO items and Git conflict blocks. */
 @Service(Service.Level.PROJECT)
@@ -42,8 +44,9 @@ class TodoCollector(private val project: Project) {
 
     private suspend fun collectTodos(scope: SearchScope, markers: List<MarkerSpec>): List<TodoEntry> {
         // CLion 2026.3 scans the files for the TODO index on several threads, which requires a progress indicator.
-        val files = smartReadAction(project) {
-            runUnderJobIndicator {
+        // A coroutine read action has none, so a non-blocking read action gives one. A write action restarts it.
+        val files = runUnderJobIndicator {
+            ReadAction.nonBlocking(Callable {
                 val result = mutableListOf<VirtualFile>()
                 PsiTodoSearchHelper.getInstance(project).processFilesWithTodoItems { psiFile ->
                     ProgressManager.checkCanceled()
@@ -51,7 +54,7 @@ class TodoCollector(private val project: Project) {
                     true
                 }
                 result
-            }
+            }).inSmartMode(project).executeSynchronously()
         }
 
         // One read action per file keeps each one short, so typing in the editor does not restart the whole search.
