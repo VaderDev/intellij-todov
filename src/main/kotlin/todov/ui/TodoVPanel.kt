@@ -20,6 +20,7 @@ import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.table.JBTable
 import com.intellij.util.PairFunction
 import com.intellij.util.ui.JBUI
+import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.vcs.EditTimeService
@@ -114,8 +115,9 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         scopeCombo.comboBox.addItemListener { event ->
             if (event.stateChange != ItemEvent.SELECTED) return@addItemListener
             val scope = scopeCombo.selectedScope ?: return@addItemListener
-            viewState.scopeName = scopeCombo.selectedScopeName
-            service.setScope(scope)
+            val scopeName = scopeCombo.selectedScopeName
+            viewState.scopeName = scopeName
+            service.setScope(if (scopeName == ProjectScope.getProjectFilesScopeName()) ProjectFilesScope(project) else scope)
         }
         val preselect = viewState.scopeName ?: ProjectScope.getProjectFilesScopeName()
         scopeCombo.init(project, false, true, preselect, null)
