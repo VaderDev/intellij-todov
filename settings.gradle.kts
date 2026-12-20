@@ -1,6 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.extensions.intellijPlatform
 
-rootProject.name = "todov-intellij"
+rootProject.name = "intellij-todov"
 
 pluginManagement {
     plugins {
