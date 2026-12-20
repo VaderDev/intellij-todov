@@ -17,7 +17,7 @@ class MarkerCountsTest {
     fun countsFollowTheMarkerOrderWithUnmatchedLast() {
         val entries = listOf(entry(4), entry(TodoEntry.UNMATCHED), entry(0), entry(4), entry(2))
         assertEquals(
-            listOf("C" to 1, "???" to 1, "P1" to 2, null to 1),
+            listOf("Git" to 1, "???" to 1, "P1" to 2, null to 1),
             MarkerCounts.of(entries).map { it.marker?.label to it.count },
         )
     }

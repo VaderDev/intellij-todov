@@ -25,10 +25,10 @@ data class MarkerSpec(
         const val UNSET_COLOR: Int = -1
 
         fun defaults(): List<MarkerSpec> = listOf(
-            MarkerSpec(MarkerKind.CONFLICT, "", "C", 0x8250DF, 0xB392F0),
+            MarkerSpec(MarkerKind.CONFLICT, "", "Git", 0x8250DF, 0xB392F0),
             MarkerSpec(MarkerKind.TODO_PATTERN, "!!!", "!!!", 0xC4432B, 0xE8714F),
             MarkerSpec(MarkerKind.TODO_PATTERN, "???", "???", 0x9A7000, 0xFDD835),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<<<", 0x6E7A00, 0xC0CA33),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<<<", 0x6E7A00, 0x8ACA3F),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P1", "P1", 0x0D47A1, 0x5291FF),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P2", "P2", 0x1565C0, 0x42A5F5),
             MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P3", "P3", 0x1976D2, 0x64B5F6),

@@ -88,7 +88,7 @@ class CellTextTest {
     @Test
     fun prioShowsLabelOrNothing() {
         assertEquals("P1", CellText.prio(MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P1", "P1", 0x1565C0, 0x1565C0)))
-        assertEquals("C", CellText.prio(MarkerSpec.defaults().first()))
+        assertEquals("Git", CellText.prio(MarkerSpec.defaults().first()))
         assertEquals("", CellText.prio(null))
     }
 }

@@ -92,7 +92,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
                 "4:P2:tidy up",
                 "5:-:FIXME unmatched thing",
                 "6:-:todo lower case",
-                "7:C:HEAD",
+                "7:Git:HEAD",
             ),
             entries.describe(notes),
         )
@@ -130,7 +130,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
 
         val entries = collect(GlobalSearchScope.filesScope(project, listOf(inside)))
 
-        assertEquals(setOf("0:!!!:inside", "1:C:ours"), entries.describe(inside))
+        assertEquals(setOf("0:!!!:inside", "1:Git:ours"), entries.describe(inside))
         assertEquals(emptySet<String>(), entries.describe(outside))
     }
 
@@ -149,7 +149,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
 
         WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "<<<<<<< new\n") }
 
-        assertEquals(setOf("0:C:new"), collect().describe(file))
+        assertEquals(setOf("0:Git:new"), collect().describe(file))
     }
 
     fun `test finds a conflict in a file added after the first search`() {
@@ -157,7 +157,7 @@ class TodoCollectorTest : BasePlatformTestCase() {
 
         val file = myFixture.addFileToProject("late.cpp", "int a;\n<<<<<<< HEAD\nint b;\n").virtualFile
 
-        assertEquals(setOf("1:C:HEAD"), collect().describe(file))
+        assertEquals(setOf("1:Git:HEAD"), collect().describe(file))
     }
 
     private fun VirtualFile.findDocumentText(): String = FileDocumentManager.getInstance().getDocument(this)!!.text
