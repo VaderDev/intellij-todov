@@ -5,6 +5,8 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.ControlFlowException
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.waitForSmartMode
@@ -14,6 +16,7 @@ import com.intellij.psi.PsiTreeAnyChangeAbstractAdapter
 import com.intellij.psi.search.IndexPatternProvider
 import com.intellij.psi.search.SearchScope
 import com.intellij.util.EventDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +49,8 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         val entries: List<TodoEntry>,
         /** A collection runs or has not run yet. [entries] is the result of the previous one. */
         val collecting: Boolean,
+        /** Message of the error that ended the last collection, or null when it succeeded. */
+        val failure: String? = null,
     )
 
     interface Listener : EventListener {
@@ -66,6 +71,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
     private var collectStale = true
     private var sortStale = false
     private var collecting = true
+    private var failure: String? = null
     private var collectJob: Job? = null
     private var debounceJob: Job? = null
 
@@ -171,7 +177,9 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         job.start()
     }
 
+    /** An error ends the collection with the previous entries, and the list shows its message instead of an empty result. */
     private suspend fun collect(scope: SearchScope) {
+        var failureMessage: String? = null
         try {
             publish(snapshot.entries)
             project.waitForSmartMode()
@@ -179,11 +187,16 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
             val entries = withContext(Dispatchers.Default) { project.service<TodoCollector>().collect(scope, markers) }
             collected = entries
             lineChanges.retainFiles(entries.mapTo(HashSet()) { it.file })
+        } catch (e: Exception) {
+            if (e is CancellationException || e is ControlFlowException) throw e
+            LOG.warn("The TODO V search failed", e)
+            failureMessage = e.message ?: e.javaClass.name
         } finally {
             val job = currentCoroutineContext().job
             synchronized(lock) {
                 if (collectJob === job) {
                     collecting = false
+                    failure = failureMessage
                     sortRequests.value++
                 }
             }
@@ -205,9 +218,9 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
     }
 
     private suspend fun publish(entries: List<TodoEntry>) {
-        val collecting = synchronized(lock) { collecting }
+        val (collecting, failure) = synchronized(lock) { collecting to failure }
         withContext(Dispatchers.EDT) {
-            snapshot = Snapshot(entries, collecting)
+            snapshot = Snapshot(entries, collecting, failure)
             listeners.multicaster.snapshotChanged(snapshot)
         }
     }
@@ -218,6 +231,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
     }
 
     companion object {
+        private val LOG = logger<TodoListService>()
         private const val COLLECT_DEBOUNCE_MILLIS = 1000L
 
         fun getInstance(project: Project): TodoListService = project.service()

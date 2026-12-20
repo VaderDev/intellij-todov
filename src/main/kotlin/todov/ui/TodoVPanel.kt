@@ -21,6 +21,7 @@ import com.intellij.ui.Cell
 import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.table.JBTable
 import com.intellij.util.PairFunction
@@ -241,8 +242,12 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         table.setPaintBusy(snapshot.collecting)
         table.emptyText.text = when {
             snapshot.collecting -> "Searching for TODO items..."
+            snapshot.failure != null -> "The search failed: ${snapshot.failure}"
             filter != null -> "No TODO items of this marker"
             else -> "No TODO items in this scope"
+        }
+        if (!snapshot.collecting && snapshot.failure != null) {
+            table.emptyText.appendSecondaryText("Details are in Help | Show Log", SimpleTextAttributes.GRAYED_ATTRIBUTES, null)
         }
         countBar.font = TodoVCellRenderer.prioFont(table)
         countBar.setCounts(counts)
