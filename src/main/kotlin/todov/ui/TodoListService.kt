@@ -30,7 +30,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import todov.core.TodoCollector
 import todov.core.TodoSorter
-import todov.model.SecondarySort
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
@@ -237,6 +236,3 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         fun getInstance(project: Project): TodoListService = project.service()
     }
 }
-
-val SecondarySort.usesLastChange: Boolean
-    get() = this == SecondarySort.EDIT_TIME_NEWEST || this == SecondarySort.EDIT_TIME_OLDEST

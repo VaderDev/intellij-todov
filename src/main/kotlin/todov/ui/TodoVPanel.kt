@@ -300,7 +300,6 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         TodoVColumn.entries.filter(viewState::isVisible).forEach { columnModel.addColumn(tableColumns.getValue(it)) }
     }
 
-
     private fun selectedEntry(): TodoEntry? {
         val row = table.selectedRow
         return if (row in 0 until model.rowCount) model.getItem(row) else null

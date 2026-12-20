@@ -36,10 +36,9 @@ import javax.swing.table.TableColumn
 object CellText {
     const val UNCOMMITTED = "Uncommitted"
     const val LOADING = "..."
+    const val ELLIPSIS = "\u2026"
 
     fun prio(marker: MarkerSpec?): String = marker?.label.orEmpty()
-
-    const val ELLIPSIS = "\u2026"
 
     /** [line] is 0-based. The text shows it 1-based. */
     fun location(path: String, line: Int): String = "$path:${line + 1}"
@@ -129,9 +128,6 @@ enum class TodoVColumn(
     COMMIT_MESSAGE("Commit message", "Subject of the last change", defaultVisible = false, preferredWidth = 300);
 
     val menuName: String get() = title.ifEmpty { tooltip.orEmpty() }
-
-    /** The column needs blame results, so showing it starts a VCS blame per file. */
-    val usesBlame: Boolean get() = this == LAST_CHANGE || this == AUTHOR || this == COMMIT || this == COMMIT_MESSAGE
 
     companion object {
         /**
