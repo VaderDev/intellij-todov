@@ -2,9 +2,11 @@ package todov.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import todov.model.LineEditTime
+import todov.model.LineChange
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
+
+private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, "", "rev", null)
 
 class CellTextTest {
     private val format: (Long) -> String = { "t=$it" }
@@ -35,10 +37,10 @@ class CellTextTest {
 
     @Test
     fun lastChangeTextPerState() {
-        assertEquals("t=1234", CellText.lastChange(LineEditTime.Committed(1234), format))
-        assertEquals("Uncommitted", CellText.lastChange(LineEditTime.Uncommitted, format))
-        assertEquals("...", CellText.lastChange(LineEditTime.Loading, format))
-        assertEquals("", CellText.lastChange(LineEditTime.Unavailable, format))
+        assertEquals("t=1234", CellText.lastChange(committed(1234), format))
+        assertEquals("Uncommitted", CellText.lastChange(LineChange.Uncommitted, format))
+        assertEquals("...", CellText.lastChange(LineChange.Loading, format))
+        assertEquals("", CellText.lastChange(LineChange.Unavailable, format))
     }
 
     @Test

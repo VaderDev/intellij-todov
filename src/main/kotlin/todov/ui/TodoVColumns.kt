@@ -13,12 +13,12 @@ import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListTableModel
 import com.intellij.util.ui.UIUtil
-import todov.model.LineEditTime
+import todov.model.LineChange
 import todov.model.MarkerSpec
 import todov.model.PrioStyle
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
-import todov.vcs.EditTimeService
+import todov.vcs.LineChangeService
 import java.awt.Color
 import java.awt.Font
 import java.awt.GradientPaint
@@ -56,11 +56,11 @@ object CellText {
     /** Relative paths use "/", but a file outside the project shows a Windows path with "\". */
     private fun isSeparator(c: Char): Boolean = c == '/' || c == '\\'
 
-    fun lastChange(time: LineEditTime, formatDateTime: (Long) -> String): String = when (time) {
-        is LineEditTime.Committed -> formatDateTime(time.epochMillis)
-        LineEditTime.Uncommitted -> UNCOMMITTED
-        LineEditTime.Loading -> LOADING
-        LineEditTime.Unavailable -> ""
+    fun lastChange(time: LineChange, formatDateTime: (Long) -> String): String = when (time) {
+        is LineChange.Committed -> formatDateTime(time.epochMillis)
+        LineChange.Uncommitted -> UNCOMMITTED
+        LineChange.Loading -> LOADING
+        LineChange.Unavailable -> ""
     }
 }
 
@@ -78,7 +78,7 @@ enum class TodoVColumn(val title: String, val tooltip: String? = null) {
     companion object {
         /**
          * The column values are entries, not texts, on purpose: speed search and other cell walkers then do not
-         * ask [EditTimeService] for the edit time of every row.
+         * ask [LineChangeService] for the last change of every row.
          */
         fun createModel(): ListTableModel<TodoEntry> {
             val columns = entries.map { column ->
@@ -97,7 +97,7 @@ enum class TodoVColumn(val title: String, val tooltip: String? = null) {
 class TodoVCellRenderer(
     private val project: Project,
     private val column: TodoVColumn,
-    private val editTimes: EditTimeService,
+    private val lineChanges: LineChangeService,
 ) : ColoredTableCellRenderer() {
     /** Start color of the Prio gradient for the cell being painted. null paints the plain background. */
     private var gradientTint: Color? = null
@@ -115,8 +115,8 @@ class TodoVCellRenderer(
                 toolTipText = location
             }
             TodoVColumn.LAST_CHANGE -> {
-                val time = editTimes.get(entry)
-                val attributes = if (time is LineEditTime.Committed) {
+                val time = lineChanges.get(entry)
+                val attributes = if (time is LineChange.Committed) {
                     SimpleTextAttributes.REGULAR_ATTRIBUTES
                 } else {
                     SimpleTextAttributes.GRAYED_ATTRIBUTES
@@ -172,9 +172,9 @@ class TodoVCellRenderer(
         /** Space for the cell insets of the Prio column. */
         private const val PRIO_PADDING = 12
 
-        fun install(table: JTable, project: Project, editTimes: EditTimeService) {
+        fun install(table: JTable, project: Project, lineChanges: LineChangeService) {
             TodoVColumn.entries.forEach { column ->
-                table.columnModel.getColumn(column.ordinal).cellRenderer = TodoVCellRenderer(project, column, editTimes)
+                table.columnModel.getColumn(column.ordinal).cellRenderer = TodoVCellRenderer(project, column, lineChanges)
             }
         }
 

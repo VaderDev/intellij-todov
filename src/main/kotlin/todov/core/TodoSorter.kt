@@ -1,6 +1,6 @@
 package todov.core
 
-import todov.model.LineEditTime
+import todov.model.LineChange
 import todov.model.SecondarySort
 import todov.model.TodoEntry
 
@@ -9,32 +9,32 @@ object TodoSorter {
 
     /**
      * Sorts by [TodoEntry.markerIndex], then by [secondary].
-     * [editTime] supplies blame results. [shuffleSeed] fixes the RANDOM order: the same seed gives the same order.
-     * [nowMillis] is the time that [LineEditTime.Uncommitted] sorts as.
-     * Only the EDIT_TIME sorts call [editTime], because it can start a VCS blame.
+     * [lineChange] supplies blame results. [shuffleSeed] fixes the RANDOM order: the same seed gives the same order.
+     * [nowMillis] is the time that [LineChange.Uncommitted] sorts as.
+     * Only the EDIT_TIME sorts call [lineChange], because it can start a VCS blame.
      * They put Loading and Unavailable entries after the timed entries of the same marker.
      */
     fun sort(
         entries: List<TodoEntry>,
         secondary: SecondarySort,
-        editTime: (TodoEntry) -> LineEditTime,
+        lineChange: (TodoEntry) -> LineChange,
         shuffleSeed: Long,
         nowMillis: Long,
     ): List<TodoEntry> {
         val withinMarker: Comparator<TodoEntry> = when (secondary) {
             SecondarySort.FILE_LINE -> byFileAndLine
-            SecondarySort.EDIT_TIME_NEWEST -> byEditTime(editTime, nowMillis, newestFirst = true)
-            SecondarySort.EDIT_TIME_OLDEST -> byEditTime(editTime, nowMillis, newestFirst = false)
+            SecondarySort.EDIT_TIME_NEWEST -> byLastChange(lineChange, nowMillis, newestFirst = true)
+            SecondarySort.EDIT_TIME_OLDEST -> byLastChange(lineChange, nowMillis, newestFirst = false)
             SecondarySort.RANDOM -> compareBy<TodoEntry> { shuffleRank(shuffleSeed, it.stableKey) }.then(byFileAndLine)
         }
         return entries.sortedWith(compareBy<TodoEntry> { it.markerIndex }.then(withinMarker))
     }
 
-    private fun byEditTime(editTime: (TodoEntry) -> LineEditTime, nowMillis: Long, newestFirst: Boolean): Comparator<TodoEntry> {
-        fun timeOf(entry: TodoEntry): Long? = when (val time = editTime(entry)) {
-            is LineEditTime.Committed -> time.epochMillis
-            LineEditTime.Uncommitted -> nowMillis
-            LineEditTime.Loading, LineEditTime.Unavailable -> null
+    private fun byLastChange(lineChange: (TodoEntry) -> LineChange, nowMillis: Long, newestFirst: Boolean): Comparator<TodoEntry> {
+        fun timeOf(entry: TodoEntry): Long? = when (val time = lineChange(entry)) {
+            is LineChange.Committed -> time.epochMillis
+            LineChange.Uncommitted -> nowMillis
+            LineChange.Loading, LineChange.Unavailable -> null
         }
         val timed: Comparator<Long> = if (newestFirst) reverseOrder() else naturalOrder()
         return compareBy(nullsLast(timed)) { entry: TodoEntry -> timeOf(entry) }.then(byFileAndLine)

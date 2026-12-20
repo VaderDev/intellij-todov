@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import todov.model.LineEditTime
+import todov.model.LineChange
 import todov.model.TodoEntry
 import java.util.EventListener
 import java.util.concurrent.ConcurrentHashMap
@@ -44,13 +44,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * lines and caches the result until the file or its VCS status changes. All methods are thread-safe.
  */
 @Service(Service.Level.PROJECT)
-class EditTimeService(private val project: Project, private val cs: CoroutineScope) : Disposable {
+class LineChangeService(private val project: Project, private val cs: CoroutineScope) : Disposable {
     fun interface Listener : EventListener {
         /** Blame results arrived or cached results were dropped. Called on a background thread, in batches. */
-        fun editTimesChanged()
+        fun lineChangesChanged()
     }
 
-    private class CachedTimes(val times: FileEditTimes, val status: FileStatus)
+    private class CachedTimes(val times: FileLineChanges, val status: FileStatus)
 
     private val cache = ConcurrentHashMap<VirtualFile, CachedTimes>()
 
@@ -78,11 +78,11 @@ class EditTimeService(private val project: Project, private val cs: CoroutineSco
         connection.subscribe(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED, VcsMappingListener { clear() })
     }
 
-    /** Returns the cached value, or [LineEditTime.Loading] and schedules blame for the file of [entry]. */
-    fun get(entry: TodoEntry): LineEditTime {
+    /** Returns the cached value, or [LineChange.Loading] and schedules blame for the file of [entry]. */
+    fun get(entry: TodoEntry): LineChange {
         cache[entry.file]?.let { return it.times.at(entry.line) }
         schedule(entry.file)
-        return LineEditTime.Loading
+        return LineChange.Loading
     }
 
     /** Drops all results, for example on an explicit refresh. */
@@ -145,7 +145,7 @@ class EditTimeService(private val project: Project, private val cs: CoroutineSco
         } catch (e: Exception) {
             if (e is ControlFlowException || e is CancellationException) throw e
             LOG.info("Blame failed for ${file.presentableUrl}", e)
-            FileEditTimes.Uniform(LineEditTime.Unavailable)
+            FileLineChanges.Uniform(LineChange.Unavailable)
         }
         if (pending.remove(file, job)) {
             cache[file] = CachedTimes(times, status)
@@ -153,19 +153,19 @@ class EditTimeService(private val project: Project, private val cs: CoroutineSco
         }
     }
 
-    private suspend fun blame(file: VirtualFile, status: FileStatus): FileEditTimes {
+    private suspend fun blame(file: VirtualFile, status: FileStatus): FileLineChanges {
         val vcs = readAction { if (file.isValid) ProjectLevelVcsManager.getInstance(project).getVcsFor(file) else null }
-            ?: return FileEditTimes.Uniform(LineEditTime.Unavailable)
+            ?: return FileLineChanges.Uniform(LineChange.Unavailable)
         when (status) {
-            FileStatus.UNKNOWN, FileStatus.ADDED -> return FileEditTimes.Uniform(LineEditTime.Uncommitted)
-            FileStatus.IGNORED -> return FileEditTimes.Uniform(LineEditTime.Unavailable)
+            FileStatus.UNKNOWN, FileStatus.ADDED -> return FileLineChanges.Uniform(LineChange.Uncommitted)
+            FileStatus.IGNORED -> return FileLineChanges.Uniform(LineChange.Unavailable)
         }
-        val provider = vcs.annotationProvider ?: return FileEditTimes.Uniform(LineEditTime.Unavailable)
+        val provider = vcs.annotationProvider ?: return FileLineChanges.Uniform(LineChange.Unavailable)
         val annotation = withContext(Dispatchers.IO) { provider.annotate(file) }
         try {
             val documentText = readAction { FileDocumentManager.getInstance().getDocument(file)?.immutableCharSequence }
-                ?: return FileEditTimes.Uniform(LineEditTime.Unavailable)
-            return FileEditTimes.fromAnnotation(documentText, annotation)
+                ?: return FileLineChanges.Uniform(LineChange.Unavailable)
+            return FileLineChanges.fromAnnotation(documentText, annotation)
         } finally {
             annotation.close()
         }
@@ -176,17 +176,17 @@ class EditTimeService(private val project: Project, private val cs: CoroutineSco
         cs.launch {
             delay(NOTIFY_BATCH_MILLIS)
             notifyScheduled.set(false)
-            listeners.multicaster.editTimesChanged()
+            listeners.multicaster.lineChangesChanged()
         }
     }
 
     companion object {
-        private val LOG = logger<EditTimeService>()
+        private val LOG = logger<LineChangeService>()
         private const val MAX_PARALLEL_BLAMES = 2
 
         /** Results that arrive within this time go out in one notification. */
         private const val NOTIFY_BATCH_MILLIS = 300L
 
-        fun getInstance(project: Project): EditTimeService = project.service()
+        fun getInstance(project: Project): LineChangeService = project.service()
     }
 }

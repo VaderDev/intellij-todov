@@ -5,10 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import todov.model.LineEditTime
+import todov.model.LineChange
 import todov.model.MarkerSpec
 import todov.model.SecondarySort
 import todov.model.TodoEntry
+
+private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, "", "rev", null)
 
 class TodoSorterTest {
     private val markers = MarkerSpec.defaults()
@@ -21,9 +23,9 @@ class TodoSorterTest {
     private fun sort(
         entries: List<TodoEntry>,
         secondary: SecondarySort,
-        times: Map<TodoEntry, LineEditTime> = emptyMap(),
+        times: Map<TodoEntry, LineChange> = emptyMap(),
         seed: Long = 0,
-    ) = TodoSorter.sort(entries, secondary, { times[it] ?: LineEditTime.Unavailable }, seed, NOW)
+    ) = TodoSorter.sort(entries, secondary, { times[it] ?: LineChange.Unavailable }, seed, NOW)
 
     @Test
     fun `file line sorts by marker, then file path, then line`() {
@@ -48,12 +50,12 @@ class TodoSorterTest {
         val unavailable = entry(4, fileA, 5)
         val otherMarker = entry(1, fileA, 9)
         val times = mapOf(
-            old to LineEditTime.Committed(100),
-            recent to LineEditTime.Committed(300),
-            uncommitted to LineEditTime.Uncommitted,
-            loading to LineEditTime.Loading,
-            unavailable to LineEditTime.Unavailable,
-            otherMarker to LineEditTime.Committed(1),
+            old to committed(100),
+            recent to committed(300),
+            uncommitted to LineChange.Uncommitted,
+            loading to LineChange.Loading,
+            unavailable to LineChange.Unavailable,
+            otherMarker to committed(1),
         )
         val input = listOf(unavailable, old, loading, otherMarker, uncommitted, recent)
         assertEquals(
@@ -73,10 +75,10 @@ class TodoSorterTest {
         val sameB = entry(4, fileB, 0)
         val sameA = entry(4, fileA, 7)
         val times = mapOf(
-            future to LineEditTime.Committed(NOW + 1),
-            uncommitted to LineEditTime.Uncommitted,
-            sameB to LineEditTime.Committed(50),
-            sameA to LineEditTime.Committed(50),
+            future to committed(NOW + 1),
+            uncommitted to LineChange.Uncommitted,
+            sameB to committed(50),
+            sameA to committed(50),
         )
         assertEquals(
             listOf(future, uncommitted, sameA, sameB),
@@ -120,10 +122,10 @@ class TodoSorterTest {
     }
 
     @Test
-    fun `file line and random never ask for edit times`() {
+    fun `file line and random never ask for last changes`() {
         val entries = listOf(entry(4, fileA, 1), entry(1, fileB, 2))
         for (secondary in listOf(SecondarySort.FILE_LINE, SecondarySort.RANDOM)) {
-            TodoSorter.sort(entries, secondary, { throw AssertionError("editTime called for $secondary") }, 0, NOW)
+            TodoSorter.sort(entries, secondary, { throw AssertionError("lineChange called for $secondary") }, 0, NOW)
         }
     }
 

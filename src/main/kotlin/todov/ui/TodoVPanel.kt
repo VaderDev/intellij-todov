@@ -23,7 +23,7 @@ import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
-import todov.vcs.EditTimeService
+import todov.vcs.LineChangeService
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
 import java.awt.event.KeyEvent
@@ -50,7 +50,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
 
         service.addListener(object : TodoListService.Listener {
             override fun snapshotChanged(snapshot: TodoListService.Snapshot) = show(snapshot)
-            override fun editTimesChanged() = table.repaint()
+            override fun lineChangesChanged() = table.repaint()
         }, this)
         ApplicationManager.getApplication().messageBus.connect(this).subscribe(TodoVSettings.TOPIC, object : TodoVSettingsListener {
             override fun prioAppearanceChanged() {
@@ -72,7 +72,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     }
 
     private fun setUpTable() {
-        TodoVCellRenderer.install(table, project, EditTimeService.getInstance(project))
+        TodoVCellRenderer.install(table, project, LineChangeService.getInstance(project))
         table.setShowGrid(false)
         table.tableHeader.reorderingAllowed = false
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION

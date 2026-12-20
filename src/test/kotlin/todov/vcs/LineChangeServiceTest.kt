@@ -2,22 +2,22 @@ package todov.vcs
 
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import todov.model.LineEditTime
+import todov.model.LineChange
 import todov.model.TodoEntry
 
-class EditTimeServiceTest : BasePlatformTestCase() {
+class LineChangeServiceTest : BasePlatformTestCase() {
     fun testFileNotUnderVcsIsUnavailable() {
         val file = myFixture.addFileToProject("a.cpp", "int x; // TODO P1 check\n").virtualFile
         val entry = TodoEntry(file, 0, 8, 4, null, "check")
-        val service = EditTimeService.getInstance(project)
+        val service = LineChangeService.getInstance(project)
 
-        assertEquals(LineEditTime.Loading, service.get(entry))
+        assertEquals(LineChange.Loading, service.get(entry))
         PlatformTestUtil.waitWithEventsDispatching(
             "Blame did not finish",
-            { service.get(entry) != LineEditTime.Loading },
+            { service.get(entry) != LineChange.Loading },
             TIMEOUT_SECONDS,
         )
-        assertEquals(LineEditTime.Unavailable, service.get(entry))
+        assertEquals(LineChange.Unavailable, service.get(entry))
     }
 
     private companion object {

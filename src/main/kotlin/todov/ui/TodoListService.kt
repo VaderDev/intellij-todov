@@ -31,7 +31,7 @@ import todov.model.SecondarySort
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
-import todov.vcs.EditTimeService
+import todov.vcs.LineChangeService
 import java.beans.PropertyChangeListener
 import java.util.EventListener
 
@@ -53,11 +53,11 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         fun snapshotChanged(snapshot: Snapshot)
 
         /** New blame results are available. Called on the EDT. */
-        fun editTimesChanged()
+        fun lineChangesChanged()
     }
 
     private val listeners = EventDispatcher.create(Listener::class.java)
-    private val editTimes = EditTimeService.getInstance(project)
+    private val lineChanges = LineChangeService.getInstance(project)
 
     /** Guards the mutable fields below. */
     private val lock = Any()
@@ -97,7 +97,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         PsiManager.getInstance(project).addPsiTreeChangeListener(object : PsiTreeAnyChangeAbstractAdapter() {
             override fun onChange(file: PsiFile?) = scheduleCollect()
         }, this)
-        editTimes.addListener({ onEditTimesChanged() }, this)
+        lineChanges.addListener({ onLineChangesChanged() }, this)
     }
 
     fun addListener(listener: Listener, parentDisposable: Disposable) {
@@ -124,7 +124,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
 
     /** Collects again and drops all blame results. */
     fun refresh() {
-        editTimes.clear()
+        lineChanges.clear()
         requestCollect()
     }
 
@@ -178,7 +178,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
             val markers = TodoVSettings.getInstance().markers
             val entries = withContext(Dispatchers.Default) { project.service<TodoCollector>().collect(scope, markers) }
             collected = entries
-            editTimes.retainFiles(entries.mapTo(HashSet()) { it.file })
+            lineChanges.retainFiles(entries.mapTo(HashSet()) { it.file })
         } finally {
             val job = currentCoroutineContext().job
             synchronized(lock) {
@@ -196,7 +196,7 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
             TodoSorter.sort(
                 collected,
                 viewState.secondarySort,
-                editTimes::get,
+                lineChanges::get,
                 viewState.shuffleSeed,
                 System.currentTimeMillis(),
             )
@@ -212,9 +212,9 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
         }
     }
 
-    private fun onEditTimesChanged() {
-        if (TodoVViewState.getInstance(project).secondarySort.usesEditTime) requestSort()
-        cs.launch(Dispatchers.EDT) { listeners.multicaster.editTimesChanged() }
+    private fun onLineChangesChanged() {
+        if (TodoVViewState.getInstance(project).secondarySort.usesLastChange) requestSort()
+        cs.launch(Dispatchers.EDT) { listeners.multicaster.lineChangesChanged() }
     }
 
     companion object {
@@ -224,5 +224,5 @@ class TodoListService(private val project: Project, private val cs: CoroutineSco
     }
 }
 
-val SecondarySort.usesEditTime: Boolean
+val SecondarySort.usesLastChange: Boolean
     get() = this == SecondarySort.EDIT_TIME_NEWEST || this == SecondarySort.EDIT_TIME_OLDEST

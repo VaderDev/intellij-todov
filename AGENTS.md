@@ -11,7 +11,7 @@ conflict blocks in one flat list. The list sorts by a configurable marker order,
 - **Entry**: one row of the list (`TodoEntry`). Its text has the marker stripped: `TODO P1: fix x` -> `fix x`.
 - **Secondary sort**: the order of the entries inside one marker (`SecondarySort`).
 - **Conflict block**: a Git conflict, found by its `<<<<<<<` line.
-- **Edit time**: the last VCS change of a line, from blame (`LineEditTime`).
+- **Last change**: the last VCS change of a line, from blame (`LineChange`).
 
 ## Layout
 
@@ -23,7 +23,7 @@ All code is under `src/main/kotlin/todov/`.
 | `core` | `TodoCollector` (TODO index and conflict search), `TodoSorter`, `ConflictFileIndex`, marker matching. |
 | `settings` | `TodoVSettings` (application-level marker order) and the settings page. |
 | `ui` | Tool window, table columns, toolbar actions, `TodoListService` (refresh and sort). |
-| `vcs` | `EditTimeService`: blame per file, cached, with line mapping for uncommitted edits. |
+| `vcs` | `LineChangeService`: blame per file, cached, with line mapping for uncommitted edits. |
 
 ## Build
 
@@ -55,7 +55,7 @@ locks and the configuration cache.
 
 ## Design rules
 
-- `TodoSorter` calls `editTime` only for the edit time sorts, because a call can start a VCS blame.
+- `TodoSorter` calls `lineChange` only for the last change sorts, because a call can start a VCS blame.
 - The settings always hold exactly one CONFLICT marker. `TodoVSettings.normalize` enforces it.
 - Increment `ConflictFileIndex.getVersion` when its indexer changes, so the IDE rebuilds the index.
 
