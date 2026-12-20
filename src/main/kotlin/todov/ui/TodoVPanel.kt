@@ -34,6 +34,7 @@ import todov.settings.TodoVSettings
 import todov.settings.TodoVSettingsListener
 import todov.vcs.LineChangeService
 import java.awt.BorderLayout
+import java.awt.FlowLayout
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
 import java.awt.event.KeyEvent
@@ -204,7 +205,9 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         // The panel draws no line next to its toolbar in the new UI, so the bar draws its own.
         setToolbar(JPanel(BorderLayout()).apply {
             border = JBUI.Borders.customLineRight(JBColor.border())
-            add(toolbar.component, BorderLayout.NORTH)
+            // A wide count, such as 1000, widens the bar. The toolbar puts its buttons at its left edge, so it gets
+            // its preferred width in a centering panel instead of the whole bar width.
+            add(JPanel(FlowLayout(FlowLayout.CENTER, 0, 0)).apply { add(toolbar.component) }, BorderLayout.NORTH)
             add(countBar, BorderLayout.CENTER)
         })
     }
