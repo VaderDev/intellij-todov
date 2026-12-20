@@ -1,8 +1,11 @@
 package todov.ui
 
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.util.text.HtmlBuilder
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.ColoredTableCellRenderer
@@ -16,6 +19,7 @@ import com.intellij.util.ui.UIUtil
 import todov.model.LineChange
 import todov.model.MarkerSpec
 import todov.model.PrioStyle
+import todov.model.TimeFormat
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.vcs.LineChangeService
@@ -25,6 +29,7 @@ import java.awt.GradientPaint
 import java.awt.Graphics2D
 import javax.swing.JTable
 import javax.swing.SwingConstants
+import javax.swing.table.TableColumn
 
 /** Cell texts of the TODO V table. */
 object CellText {
@@ -56,24 +61,75 @@ object CellText {
     /** Relative paths use "/", but a file outside the project shows a Windows path with "\". */
     private fun isSeparator(c: Char): Boolean = c == '/' || c == '\\'
 
-    fun lastChange(time: LineChange, formatDateTime: (Long) -> String): String = when (time) {
-        is LineChange.Committed -> formatDateTime(time.epochMillis)
-        LineChange.Uncommitted -> UNCOMMITTED
+    /** [text] gives the text of a committed line. [uncommitted] is the text of a line in no commit. */
+    fun fromCommit(change: LineChange, uncommitted: String = "", text: (LineChange.Committed) -> String): String = when (change) {
+        is LineChange.Committed -> text(change)
+        LineChange.Uncommitted -> uncommitted
         LineChange.Loading -> LOADING
         LineChange.Unavailable -> ""
     }
+
+    const val SHORT_REVISION_LENGTH = 8
+
+    /** Git hashes shorten to [SHORT_REVISION_LENGTH] characters. Shorter revision ids, such as SVN numbers, stay whole. */
+    fun shortRevision(revision: String): String = revision.take(SHORT_REVISION_LENGTH)
+
+    /** First non-blank line of [message]: `"Fix x\n\nDetails"` -> `"Fix x"`. */
+    fun subject(message: String?): String = message?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }.orEmpty()
+
+    private const val MINUTE = 60_000L
+    private const val HOUR = 60 * MINUTE
+    private const val DAY = 24 * HOUR
+    private const val WEEK = 7 * DAY
+    private const val MONTH = 30 * DAY
+    private const val YEAR = 365 * DAY
+
+    /**
+     * Age of [epochMillis] at [nowMillis]: "just now", "5 minutes ago", "3 weeks ago".
+     * A time a year or more ago gives [formatDate] instead. A future time, from clock skew, gives "just now".
+     */
+    fun relativeTime(epochMillis: Long, nowMillis: Long, formatDate: (Long) -> String): String {
+        val age = nowMillis - epochMillis
+        return when {
+            age >= YEAR -> formatDate(epochMillis)
+            age >= MONTH -> ago(age / MONTH, "month")
+            age >= WEEK -> ago(age / WEEK, "week")
+            age >= DAY -> ago(age / DAY, "day")
+            age >= HOUR -> ago(age / HOUR, "hour")
+            age >= MINUTE -> ago(age / MINUTE, "minute")
+            else -> "just now"
+        }
+    }
+
+    private fun ago(count: Long, unit: String): String = if (count == 1L) "1 $unit ago" else "$count ${unit}s ago"
 }
 
 /**
  * Columns of the TODO V table. Each column value is the [TodoEntry]; the renderers pick what they show.
- * [tooltip] is the header tooltip, or null for none.
+ * [tooltip] is the header tooltip, or null for none. [menuName] names the column in the column menu.
+ * The user can hide a [hideable] column. [defaultVisible] applies until the user shows or hides a column.
  */
-enum class TodoVColumn(val title: String, val tooltip: String? = null) {
+enum class TodoVColumn(
+    val title: String,
+    val tooltip: String? = null,
+    val hideable: Boolean = true,
+    val defaultVisible: Boolean = true,
+    /** Preferred width before the IDE zoom. 0 for the Prio column, which gets the width of its widest label. */
+    val preferredWidth: Int,
+) {
     // No header text on purpose: the column is only as wide as the badge and the widest label.
-    PRIO("", "Prio"),
-    TEXT("Text"),
-    LOCATION("Location"),
-    LAST_CHANGE("Last change");
+    PRIO("", "Prio", hideable = false, preferredWidth = 0),
+    TEXT("Text", hideable = false, preferredWidth = 600),
+    LOCATION("Location", preferredWidth = 200),
+    LAST_CHANGE("Last change", preferredWidth = 140),
+    AUTHOR("Author", "Author of the last change", defaultVisible = false, preferredWidth = 120),
+    COMMIT("Commit", "Revision of the last change", defaultVisible = false, preferredWidth = 80),
+    COMMIT_MESSAGE("Commit message", "Subject of the last change", defaultVisible = false, preferredWidth = 300);
+
+    val menuName: String get() = title.ifEmpty { tooltip.orEmpty() }
+
+    /** The column needs blame results, so showing it starts a VCS blame per file. */
+    val usesBlame: Boolean get() = this == LAST_CHANGE || this == AUTHOR || this == COMMIT || this == COMMIT_MESSAGE
 
     companion object {
         /**
@@ -98,6 +154,7 @@ class TodoVCellRenderer(
     private val project: Project,
     private val column: TodoVColumn,
     private val lineChanges: LineChangeService,
+    private val viewState: TodoVViewState,
 ) : ColoredTableCellRenderer() {
     /** Start color of the Prio gradient for the cell being painted. null paints the plain background. */
     private var gradientTint: Color? = null
@@ -109,21 +166,48 @@ class TodoVCellRenderer(
             TodoVColumn.PRIO -> customizePrio(table, entry.marker ?: return)
             TodoVColumn.TEXT -> append(entry.text)
             TodoVColumn.LOCATION -> {
+                icon = FileTypeRegistry.getInstance().getFileTypeByFileName(entry.file.nameSequence).icon
                 val location = CellText.location(relativePath(entry), entry.line)
-                val available = table.columnModel.getColumn(col).width - insets.left - insets.right - ipad.left - ipad.right
+                val available = table.columnModel.getColumn(col).width - insets.left - insets.right - ipad.left - ipad.right -
+                    (icon?.iconWidth ?: 0) - iconTextGap
                 append(CellText.fitStart(location, available, getFontMetrics(font)::stringWidth))
                 toolTipText = location
             }
-            TodoVColumn.LAST_CHANGE -> {
-                val time = lineChanges.get(entry)
-                val attributes = if (time is LineChange.Committed) {
-                    SimpleTextAttributes.REGULAR_ATTRIBUTES
-                } else {
-                    SimpleTextAttributes.GRAYED_ATTRIBUTES
-                }
-                append(CellText.lastChange(time, DateFormatUtil::formatDateTime), attributes)
-            }
+            TodoVColumn.LAST_CHANGE -> appendCommitText(entry) { formatTime(it.epochMillis) }
+            TodoVColumn.AUTHOR -> appendCommitText(entry) { it.author }
+            TodoVColumn.COMMIT -> appendCommitText(entry) { CellText.shortRevision(it.revision) }
+            TodoVColumn.COMMIT_MESSAGE -> appendCommitText(entry) { CellText.subject(it.message) }
         }
+    }
+
+    /**
+     * Appends the blame text of [entry] that [text] gives. Lines without a commit get a grayed state text in the
+     * Last change column only. A committed line gets a tooltip that describes its commit.
+     */
+    private fun appendCommitText(entry: TodoEntry, text: (LineChange.Committed) -> String) {
+        val change = lineChanges.get(entry)
+        val uncommitted = if (column == TodoVColumn.LAST_CHANGE) CellText.UNCOMMITTED else ""
+        if (change is LineChange.Committed) {
+            append(text(change))
+            toolTipText = commitTooltip(change)
+        } else {
+            append(CellText.fromCommit(change, uncommitted, text), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+        }
+    }
+
+    private fun formatTime(epochMillis: Long): String = when (viewState.timeFormat) {
+        TimeFormat.RELATIVE -> CellText.relativeTime(epochMillis, System.currentTimeMillis(), DateFormatUtil::formatDate)
+        TimeFormat.ABSOLUTE -> DateFormatUtil.formatDateTime(epochMillis)
+    }
+
+    private fun commitTooltip(change: LineChange.Committed): String {
+        val html = HtmlBuilder()
+            .append(HtmlChunk.text(CellText.shortRevision(change.revision)).bold())
+            .append(" ")
+            .append(listOf(change.author, DateFormatUtil.formatDateTime(change.epochMillis)).filter { it.isNotEmpty() }.joinToString(", "))
+        val message = change.message?.trim().orEmpty()
+        if (message.isNotEmpty()) html.br().br().appendWithSeparators(HtmlChunk.br(), message.lines().map(HtmlChunk::text))
+        return html.wrapWithHtmlBody().toString()
     }
 
     private fun customizePrio(table: JTable, marker: MarkerSpec) {
@@ -172,9 +256,9 @@ class TodoVCellRenderer(
         /** Space for the cell insets of the Prio column. */
         private const val PRIO_PADDING = 12
 
-        fun install(table: JTable, project: Project, lineChanges: LineChangeService) {
-            TodoVColumn.entries.forEach { column ->
-                table.columnModel.getColumn(column.ordinal).cellRenderer = TodoVCellRenderer(project, column, lineChanges)
+        fun install(columns: Map<TodoVColumn, TableColumn>, project: Project, lineChanges: LineChangeService, viewState: TodoVViewState) {
+            columns.forEach { (column, tableColumn) ->
+                tableColumn.cellRenderer = TodoVCellRenderer(project, column, lineChanges, viewState)
             }
         }
 

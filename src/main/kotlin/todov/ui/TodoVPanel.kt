@@ -14,6 +14,7 @@ import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.psi.search.ProjectScope
 import com.intellij.ui.Cell
 import com.intellij.ui.DoubleClickListener
+import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.table.JBTable
@@ -32,6 +33,7 @@ import javax.swing.AbstractAction
 import javax.swing.JComponent
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
+import javax.swing.Timer
 
 /** Content of the TODO V tool window: the table of TODO items, with its actions in the title bar. */
 class TodoVPanel(private val project: Project, private val toolWindow: ToolWindow) :
@@ -40,10 +42,18 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     private val viewState = TodoVViewState.getInstance(project)
     private val model = TodoVColumn.createModel()
     private val table = JBTable(model)
+
+    /** Every column, also the hidden ones. The table column model holds only the visible ones. */
+    private val tableColumns = TodoVColumn.entries.associateWith { table.columnModel.getColumn(it.ordinal) }
     private val scopeCombo = ScopeChooserCombo()
+
+    /** Keeps relative times such as "5 minutes ago" current while nothing else repaints the table. */
+    private val repaintTimer = Timer(RELATIVE_TIME_REPAINT_MILLIS) { table.repaint() }
 
     init {
         Disposer.register(this, scopeCombo)
+        Disposer.register(this) { repaintTimer.stop() }
+        repaintTimer.start()
         setUpTable()
         setUpTitleActions()
         setContent(ScrollPaneFactory.createScrollPane(table))
@@ -72,17 +82,25 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     }
 
     private fun setUpTable() {
-        TodoVCellRenderer.install(table, project, LineChangeService.getInstance(project))
+        // The model never changes its columns. Hidden columns must stay out of the column model.
+        table.autoCreateColumnsFromModel = false
+        TodoVCellRenderer.install(tableColumns, project, LineChangeService.getInstance(project), viewState)
         table.setShowGrid(false)
         table.tableHeader.reorderingAllowed = false
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
-        columnOf(TodoVColumn.TEXT).preferredWidth = JBUI.scale(TEXT_WIDTH)
-        columnOf(TodoVColumn.LOCATION).preferredWidth = JBUI.scale(LOCATION_WIDTH)
-        columnOf(TodoVColumn.LAST_CHANGE).preferredWidth = JBUI.scale(LAST_CHANGE_WIDTH)
+        tableColumns.forEach { (column, tableColumn) ->
+            if (column.preferredWidth > 0) tableColumn.preferredWidth = JBUI.scale(column.preferredWidth)
+        }
         updatePrioColumnWidth()
+        updateColumnVisibility()
+        PopupHandler.installPopupMenu(
+            table.tableHeader,
+            columnActions(viewState, ::updateColumnVisibility, table::repaint),
+            HEADER_POPUP_PLACE,
+        )
 
         TableSpeedSearch.installOn(table, PairFunction<Any?, Cell, String?> { value, cell ->
-            if (cell.column == TodoVColumn.TEXT.ordinal) (value as? TodoEntry)?.text else null
+            if (table.convertColumnIndexToModel(cell.column) == TodoVColumn.TEXT.ordinal) (value as? TodoEntry)?.text else null
         })
         object : DoubleClickListener() {
             override fun onDoubleClick(event: MouseEvent): Boolean {
@@ -145,7 +163,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     private fun updatePrioColumnWidth() {
         val settings = TodoVSettings.getInstance()
         val width = TodoVCellRenderer.prioWidth(table, settings.markers, settings.prioStyle)
-        columnOf(TodoVColumn.PRIO).apply {
+        tableColumns.getValue(TodoVColumn.PRIO).apply {
             minWidth = width
             maxWidth = width
             preferredWidth = width
@@ -153,7 +171,12 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         }
     }
 
-    private fun columnOf(column: TodoVColumn) = table.columnModel.getColumn(column.ordinal)
+    private fun updateColumnVisibility() {
+        val columnModel = table.columnModel
+        tableColumns.values.forEach(columnModel::removeColumn)
+        TodoVColumn.entries.filter(viewState::isVisible).forEach { columnModel.addColumn(tableColumns.getValue(it)) }
+    }
+
 
     private fun selectedEntry(): TodoEntry? {
         val row = table.selectedRow
@@ -168,8 +191,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
 
     companion object {
         private const val OPEN_ACTION_KEY = "todov.openSelected"
-        private const val TEXT_WIDTH = 600
-        private const val LOCATION_WIDTH = 200
-        private const val LAST_CHANGE_WIDTH = 140
+        private const val HEADER_POPUP_PLACE = "TodoVHeaderPopup"
+        private const val RELATIVE_TIME_REPAINT_MILLIS = 60_000
     }
 }

@@ -9,8 +9,8 @@ import java.awt.image.BufferedImage
 class TodoVColumnsTest : BasePlatformTestCase() {
     fun testModelHasOneColumnPerTodoVColumn() {
         val model = TodoVColumn.createModel()
-        assertEquals(listOf("", "Text", "Location", "Last change"), (0 until model.columnCount).map(model::getColumnName))
-        assertEquals(listOf("Prio", null, null, null), model.columnInfos.map { it.tooltipText })
+        assertEquals(TodoVColumn.entries.map { it.title }, (0 until model.columnCount).map(model::getColumnName))
+        assertEquals("Prio", model.columnInfos[TodoVColumn.PRIO.ordinal].tooltipText)
         assertFalse(model.isSortable)
     }
 

@@ -8,6 +8,10 @@ import todov.model.MarkerSpec
 
 private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, "", "rev", null)
 
+private const val MINUTE = 60_000L
+private const val HOUR = 60 * MINUTE
+private const val DAY = 24 * HOUR
+
 class CellTextTest {
     private val format: (Long) -> String = { "t=$it" }
 
@@ -36,11 +40,49 @@ class CellTextTest {
     }
 
     @Test
-    fun lastChangeTextPerState() {
-        assertEquals("t=1234", CellText.lastChange(committed(1234), format))
-        assertEquals("Uncommitted", CellText.lastChange(LineChange.Uncommitted, format))
-        assertEquals("...", CellText.lastChange(LineChange.Loading, format))
-        assertEquals("", CellText.lastChange(LineChange.Unavailable, format))
+    fun fromCommitTextPerState() {
+        val text: (LineChange.Committed) -> String = { format(it.epochMillis) }
+        assertEquals("t=1234", CellText.fromCommit(committed(1234), "U", text))
+        assertEquals("U", CellText.fromCommit(LineChange.Uncommitted, "U", text))
+        assertEquals("", CellText.fromCommit(LineChange.Uncommitted, text = text))
+        assertEquals("...", CellText.fromCommit(LineChange.Loading, "U", text))
+        assertEquals("", CellText.fromCommit(LineChange.Unavailable, "U", text))
+    }
+
+    @Test
+    fun relativeTimeCountsTheLargestUnit() {
+        val now = 1_000L * DAY
+        fun relative(age: Long) = CellText.relativeTime(now - age, now, format)
+        assertEquals("just now", relative(59_000))
+        assertEquals("just now", relative(-5 * MINUTE))
+        assertEquals("1 minute ago", relative(MINUTE))
+        assertEquals("59 minutes ago", relative(HOUR - 1))
+        assertEquals("2 hours ago", relative(2 * HOUR))
+        assertEquals("1 day ago", relative(DAY))
+        assertEquals("6 days ago", relative(7 * DAY - 1))
+        assertEquals("4 weeks ago", relative(29 * DAY))
+        assertEquals("1 month ago", relative(30 * DAY))
+        assertEquals("11 months ago", relative(359 * DAY))
+        assertEquals("12 months ago", relative(364 * DAY))
+    }
+
+    @Test
+    fun relativeTimeShowsTheDateFromOneYear() {
+        val now = 1_000L * DAY
+        assertEquals("t=${now - 365 * DAY}", CellText.relativeTime(now - 365 * DAY, now, format))
+    }
+
+    @Test
+    fun shortRevisionKeepsShortIds() {
+        assertEquals("1a2b3c4d", CellText.shortRevision("1a2b3c4d5e6f"))
+        assertEquals("1234", CellText.shortRevision("1234"))
+    }
+
+    @Test
+    fun subjectIsTheFirstNonBlankLine() {
+        assertEquals("Fix x", CellText.subject("\n  Fix x  \n\nDetails"))
+        assertEquals("", CellText.subject(null))
+        assertEquals("", CellText.subject(" \n"))
     }
 
     @Test

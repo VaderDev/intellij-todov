@@ -9,6 +9,7 @@ import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import todov.model.SecondarySort
+import todov.model.TimeFormat
 import kotlin.random.Random
 
 /** Per-project choices of the TODO V tool window. */
@@ -20,6 +21,10 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
         var scopeName by string()
         var secondarySort by enum(SecondarySort.FILE_LINE)
         var shuffleSeed by property(0L)
+
+        /** Names of the visible hideable columns, comma-separated. null shows [TodoVColumn.defaultVisible] columns. */
+        var visibleColumns by string()
+        var timeFormat by enum(TimeFormat.RELATIVE)
     }
 
     var scopeName: String?
@@ -36,11 +41,31 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
 
     val shuffleSeed: Long get() = state.shuffleSeed
 
+    var timeFormat: TimeFormat
+        get() = state.timeFormat
+        set(value) {
+            state.timeFormat = value
+        }
+
+    fun isVisible(column: TodoVColumn): Boolean {
+        if (!column.hideable) return true
+        val names = state.visibleColumns ?: return column.defaultVisible
+        return column.name in names.split(COLUMN_SEPARATOR)
+    }
+
+    fun setVisible(column: TodoVColumn, visible: Boolean) {
+        if (!column.hideable) return
+        val shown = TodoVColumn.entries.filter { it.hideable && if (it == column) visible else isVisible(it) }
+        state.visibleColumns = shown.joinToString(COLUMN_SEPARATOR) { it.name }
+    }
+
     fun reshuffle() {
         state.shuffleSeed = Random.nextLong()
     }
 
     companion object {
+        private const val COLUMN_SEPARATOR = ","
+
         fun getInstance(project: Project): TodoVViewState = project.service()
     }
 }

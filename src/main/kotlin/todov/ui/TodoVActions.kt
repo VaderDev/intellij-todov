@@ -17,6 +17,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import todov.model.SecondarySort
+import todov.model.TimeFormat
 import todov.settings.TodoVConfigurable
 import javax.swing.JComponent
 
@@ -81,6 +82,46 @@ internal class ReshuffleAction(
         service.requestSort()
     }
 }
+
+/** Shows or hides a hideable column. [onChange] applies the new visibility to the table. */
+internal class ToggleColumnAction(
+    private val column: TodoVColumn,
+    private val viewState: TodoVViewState,
+    private val onChange: () -> Unit,
+) : ToggleAction(column.menuName), DumbAware {
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+    override fun isSelected(e: AnActionEvent): Boolean = viewState.isVisible(column)
+
+    override fun setSelected(e: AnActionEvent, state: Boolean) {
+        viewState.setVisible(column, state)
+        onChange()
+    }
+}
+
+/** Selects the [TimeFormat] of the Last change column. [onChange] repaints the table. */
+internal class SelectTimeFormatAction(
+    private val format: TimeFormat,
+    private val viewState: TodoVViewState,
+    private val onChange: () -> Unit,
+) : ToggleAction(format.displayName), DumbAware {
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+    override fun isSelected(e: AnActionEvent): Boolean = viewState.timeFormat == format
+
+    override fun setSelected(e: AnActionEvent, state: Boolean) {
+        viewState.timeFormat = format
+        onChange()
+    }
+}
+
+/** Column toggles and the time format, for the header menu and the Columns submenus. */
+internal fun columnActions(viewState: TodoVViewState, onColumnsChange: () -> Unit, onFormatChange: () -> Unit): DefaultActionGroup =
+    DefaultActionGroup("Columns", true).apply {
+        TodoVColumn.entries.filter { it.hideable }.forEach { add(ToggleColumnAction(it, viewState, onColumnsChange)) }
+        addSeparator("Last Change Format")
+        TimeFormat.entries.forEach { add(SelectTimeFormatAction(it, viewState, onFormatChange)) }
+    }
 
 internal class OpenTodoVSettingsAction(private val project: Project) :
     DumbAwareAction("Settings", "Open Settings > Tools > TODO V", AllIcons.General.Settings) {
