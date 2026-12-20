@@ -19,6 +19,7 @@ import com.intellij.psi.search.ProjectScope
 import com.intellij.ui.AutoScrollToSourceHandler
 import com.intellij.ui.Cell
 import com.intellij.ui.DoubleClickListener
+import com.intellij.ui.JBColor
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
@@ -48,7 +49,7 @@ import javax.swing.Timer
 
 /**
  * Content of the TODO V tool window: the table of TODO items. The list actions sit in the title bar.
- * The view toggles sit in a vertical toolbar on the left.
+ * A bar on the left holds the view toggles and, below them, the entry count per marker.
  */
 class TodoVPanel(private val project: Project, private val toolWindow: ToolWindow) :
     SimpleToolWindowPanel(false, true), Disposable {
@@ -87,11 +88,8 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         repaintTimer.start()
         setUpTable()
         setUpTitleActions()
-        setUpSideToolbar()
-        setContent(JPanel(BorderLayout()).apply {
-            add(countBar, BorderLayout.WEST)
-            add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER)
-        })
+        setUpSideBar()
+        setContent(ScrollPaneFactory.createScrollPane(table))
 
         service.addListener(object : TodoListService.Listener {
             override fun snapshotChanged(snapshot: TodoListService.Snapshot) = show(snapshot)
@@ -199,11 +197,16 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         )
     }
 
-    private fun setUpSideToolbar() {
+    private fun setUpSideBar() {
         val actions = DefaultActionGroup(singleClickNavigation.createToggleAction(), createColumnActions())
         val toolbar = ActionManager.getInstance().createActionToolbar(SIDE_TOOLBAR_PLACE, actions, false)
         toolbar.targetComponent = table
-        setToolbar(toolbar.component)
+        // The panel draws no line next to its toolbar in the new UI, so the bar draws its own.
+        setToolbar(JPanel(BorderLayout()).apply {
+            border = JBUI.Borders.customLineRight(JBColor.border())
+            add(toolbar.component, BorderLayout.NORTH)
+            add(countBar, BorderLayout.CENTER)
+        })
     }
 
     private fun setUpScopeCombo() {

@@ -12,7 +12,7 @@ conflict blocks in one flat list. The list sorts by a configurable marker order,
 - **Secondary sort**: the order of the entries inside one marker (`SecondarySort`).
 - **Conflict block**: a Git conflict, found by its `<<<<<<<` line.
 - **Last change**: the last VCS change of a line, from blame (`LineChange`): time, author, revision and message.
-- **Count bar**: the bar left of the list with the number of entries per marker and the total (`MarkerCountBar`).
+- **Count bar**: the lower part of the left bar, under the view toggles: the number of entries per marker and the total (`MarkerCountBar`).
 - **Marker filter**: the one marker that the list shows, set from the count bar or the context menu. It is not stored.
 
 ## Layout

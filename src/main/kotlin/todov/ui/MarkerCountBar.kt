@@ -18,7 +18,8 @@ import javax.swing.SwingUtilities
 import javax.swing.ToolTipManager
 
 /**
- * Vertical bar with the number of entries per marker in the marker colors, and the total under a line.
+ * Vertical strip with the number of entries per marker in the marker colors, and the total under a line.
+ * The numbers are centered, so they line up with the toolbar buttons above them.
  * When the counts do not fit, an ellipsis takes the place of the last count that fits.
  * A click on a count makes its marker the filter. A click on the filter count or on the total clears the filter.
  */
@@ -49,7 +50,6 @@ internal class MarkerCountBar(private val onFilterChange: (String?) -> Unit) : J
     }
 
     init {
-        border = JBUI.Borders.customLineRight(JBColor.border())
         cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
         ToolTipManager.sharedInstance().registerComponent(this)
         addMouseListener(object : MouseAdapter() {
@@ -89,15 +89,15 @@ internal class MarkerCountBar(private val onFilterChange: (String?) -> Unit) : J
                     val inset = JBUI.scale(FILTER_INSET)
                     g2.fillRoundRect(inset, top, width - insets.right - 2 * inset, layout.rowHeight, JBUI.scale(ARC), JBUI.scale(ARC))
                 }
-                drawRightAligned(g2, count.count.toString(), top, layout.rowHeight, colorOf(count))
+                drawCentered(g2, count.count.toString(), top, layout.rowHeight, colorOf(count))
             }
             if (layout.hiddenCounts.isNotEmpty()) {
-                drawRightAligned(g2, ELLIPSIS, layout.rowTop(layout.visibleCounts.size), layout.rowHeight, UIUtil.getContextHelpForeground())
+                drawCentered(g2, ELLIPSIS, layout.rowTop(layout.visibleCounts.size), layout.rowHeight, UIUtil.getContextHelpForeground())
             }
             g2.color = JBColor.border()
             val padding = JBUI.scale(SIDE_PADDING)
             g2.drawLine(insets.left + padding, layout.lineY, width - insets.right - padding, layout.lineY)
-            drawRightAligned(g2, total.toString(), layout.totalTop, layout.rowHeight, UIUtil.getLabelForeground())
+            drawCentered(g2, total.toString(), layout.totalTop, layout.rowHeight, UIUtil.getLabelForeground())
         } finally {
             g2.dispose()
         }
@@ -138,10 +138,10 @@ internal class MarkerCountBar(private val onFilterChange: (String?) -> Unit) : J
         return Layout(rowHeight, top, counts.take(visible), counts.drop(visible), lineY, lineY + 1 + lineGap)
     }
 
-    private fun drawRightAligned(g: Graphics2D, text: String, top: Int, rowHeight: Int, color: Color) {
+    private fun drawCentered(g: Graphics2D, text: String, top: Int, rowHeight: Int, color: Color) {
         val metrics = g.fontMetrics
         g.color = color
-        val x = width - insets.right - JBUI.scale(SIDE_PADDING) - metrics.stringWidth(text)
+        val x = insets.left + (width - insets.left - insets.right - metrics.stringWidth(text)) / 2
         g.drawString(text, x, top + (rowHeight - metrics.height) / 2 + metrics.ascent)
     }
 
