@@ -29,11 +29,11 @@ data class MarkerSpec(
             MarkerSpec(MarkerKind.TODO_PATTERN, "!!!", "!!!", 0xC4432B, 0xE8714F),
             MarkerSpec(MarkerKind.TODO_PATTERN, "???", "???", 0x9A7000, 0xFDD835),
             MarkerSpec(MarkerKind.TODO_PATTERN, "<<<", "<<<", 0x6E7A00, 0x8ACA3F),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P1", "P1", 0x0D47A1, 0x5291FF),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P2", "P2", 0x1565C0, 0x42A5F5),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P3", "P3", 0x1976D2, 0x64B5F6),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P4", "P4", 0x3F7AA6, 0x69A5D2),
-            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P5", "P5", 0x5A7380, 0x90A4AE),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P1", "P1", 0x0070D5, 0x3A96FF),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P2", "P2", 0x186EB9, 0x4697E6),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P3", "P3", 0x2C6B9E, 0x5697CE),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P4", "P4", 0x3D6583, 0x6894B6),
+            MarkerSpec(MarkerKind.TODO_PATTERN, "TODO P5", "P5", 0x4B5E6A, 0x79909F),
         )
     }
 }
