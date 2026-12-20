@@ -55,7 +55,8 @@ Each TODO item gets the marker that its text starts with:
 
 In the settings page:
 
-- Add, remove and move markers with the toolbar. Reset to Defaults restores the default order and colors.
+- Add, remove and move markers with the toolbar. Reset to Defaults restores the default markers, colors and Prio
+  style.
 - Edit a marker in place. The drop-down offers the literals of the TODO patterns.
 - Set the Prio label and two colors per marker: one for light themes and one for dark themes. Double-click a color to
   change it.
@@ -101,13 +102,17 @@ Settings | Tools | TODO V sets how the Prio column shows the marker color:
 
 - Text: the label has the marker color.
 - Badge: a square in the marker color stands before the label.
-- Gradient: the cell background fades from the marker color. Opacity sets the strength.
+- Gradient: the cell background fades from the marker color. Opacity sets the start strength, 50% by default. Size
+  sets the length of the fade in percent of the column width, 100% by default.
 
 ### Last change
 
 TODO V gets the last change of a line from the VCS annotation (blame) of its file. Blame runs in the background, at
-most two files at a time, and only when a visible column or the secondary sort needs it. Until it ends, the cells show
-`...`.
+most two files at a time, and only when a visible column or the secondary sort needs it.
+
+The list changes only when it has all of its new values, so it does not flicker. When the list first shows, the
+cells show `...` until blame ends. After that, an edit keeps the old list and the old values until the new list and
+the blame of all its files are ready. Then the list changes once.
 
 The result stays cached until the file, its VCS status or the VCS configuration changes. A line that you changed since
 the last commit shows as Uncommitted: TODO V compares the editor text with the annotated text line by line. A new file
@@ -145,8 +150,8 @@ third-party sources in `cmake-build-debug/_deps`.
 ### Refresh
 
 The list updates by itself about one second after an edit, and after a change of the marker order, the TODO patterns
-or the scope. It also updates when indexing ends. The refresh button collects the list again and drops all cached
-blame results. TODO V works only while its tool window is visible. Changes while it is hidden cause one update when it
+or the scope. It also updates when indexing ends. The refresh button collects the list again and blames all files
+again. TODO V works only while its tool window is visible. Changes while it is hidden cause one update when it
 opens again.
 
 ### Stored settings

@@ -75,7 +75,12 @@ locks and the configuration cache.
 
 ## Design rules
 
-- `TodoSorter` calls `lineChange` only for the last change sorts, because a call can start a VCS blame.
+- `TodoListService` asks `LineChangeService` only when `TodoVViewState.needsLineChanges`, because a call can start a
+  VCS blame.
+- A published `Snapshot` holds the last change of each entry. The renderers and actions read it, never
+  `LineChangeService`, so the cells change only with a new snapshot.
+- After the first snapshot with last changes, `TodoListService` waits in `LineChangeService.awaitCurrent` for the blame
+  of all files before it sorts and publishes. A stale blame result stays readable until the new one replaces it.
 - The settings always hold exactly one CONFLICT marker. `TodoVSettings.normalize` enforces it.
 - Increment `ConflictFileIndex.getVersion` when its indexer changes, so the IDE rebuilds the index.
 - The stored settings hold the enum constant names, the `MarkerSpec` fields and the `@State` names. Keep them, or the
