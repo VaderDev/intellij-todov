@@ -1,6 +1,7 @@
 package todov.ui
 
 import com.intellij.ide.ui.UISettings
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.ui.ColorUtil
@@ -23,8 +24,9 @@ import javax.swing.ToolTipManager
  * Vertical strip with the number of entries per marker in the marker colors, and the total under a line.
  * The numbers are centered, so they line up with the toolbar buttons above them.
  * When the counts do not fit, an ellipsis takes the place of the last count that fits.
- * A click on a count shows only its marker, or all markers when it is the only filter marker. Shift+click adds or
- * removes the marker. A click on the total shows all markers.
+ * A click on a count shows only its marker, or all markers when it is the only filter marker. Ctrl+click (Cmd+click
+ * on macOS) adds or removes the marker. Shift+click shows the markers from the last clicked one to the clicked one.
+ * A click on the total shows all markers.
  */
 internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit) : JComponent() {
     private var counts: List<MarkerCount> = emptyList()
@@ -56,7 +58,7 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
         ToolTipManager.sharedInstance().registerComponent(this)
         addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(event: MouseEvent) {
-                if (SwingUtilities.isLeftMouseButton(event)) onClick(event.y, event.isShiftDown)
+                if (SwingUtilities.isLeftMouseButton(event)) onClick(event)
             }
         })
     }
@@ -107,29 +109,34 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
 
     override fun getToolTipText(event: MouseEvent): String? {
         val layout = computeLayout()
-        if (event.y >= layout.lineY) return tooltip(listOf("Total: ${items(total)}"), "Click to show all markers")
+        if (event.y >= layout.lineY) return tooltip(listOf("Total: ${items(total)}"), listOf("Click to show all markers"))
         val row = layout.rowAt(event.y)
         return when {
-            row in layout.visibleCounts.indices -> tooltip(listOf(describe(layout.visibleCounts[row])), FILTER_HINT)
-            row == layout.visibleCounts.size && layout.hiddenCounts.isNotEmpty() -> tooltip(layout.hiddenCounts.map(::describe), null)
+            row in layout.visibleCounts.indices -> tooltip(listOf(describe(layout.visibleCounts[row])), FILTER_HINTS)
+            row == layout.visibleCounts.size && layout.hiddenCounts.isNotEmpty() -> tooltip(layout.hiddenCounts.map(::describe), emptyList())
             else -> null
         }
     }
 
-    private fun tooltip(lines: List<String>, hint: String?): String {
-        val html = HtmlBuilder().appendWithSeparators(HtmlChunk.br(), lines.map(HtmlChunk::text))
-        if (hint != null) html.br().append(HtmlChunk.text(hint).wrapWith(HtmlChunk.font(ColorUtil.toHex(UIUtil.getContextHelpForeground()))))
-        return html.wrapWithHtmlBody().toString()
+    /** [lines] in the label color, then [hints] in the context help color. */
+    private fun tooltip(lines: List<String>, hints: List<String>): String {
+        val hintColor = ColorUtil.toHex(UIUtil.getContextHelpForeground())
+        val chunks = lines.map(HtmlChunk::text) + hints.map { HtmlChunk.text(it).wrapWith(HtmlChunk.font(hintColor)) }
+        return HtmlBuilder().appendWithSeparators(HtmlChunk.br(), chunks).wrapWithHtmlBody().toString()
     }
 
-    private fun onClick(y: Int, shift: Boolean) {
+    private fun onClick(event: MouseEvent) {
         val layout = computeLayout()
-        if (y >= layout.lineY) {
+        if (event.y >= layout.lineY) {
             onFilterChange(MarkerFilter.ALL)
             return
         }
-        val key = layout.visibleCounts.getOrNull(layout.rowAt(y))?.markerKey ?: return
-        onFilterChange(if (shift) filter.toggle(key) else filter.only(key))
+        val key = layout.visibleCounts.getOrNull(layout.rowAt(event.y))?.markerKey ?: return
+        onFilterChange(when {
+            event.isShiftDown -> filter.range(key, counts.map { it.markerKey })
+            if (SystemInfo.isMac) event.isMetaDown else event.isControlDown -> filter.toggle(key)
+            else -> filter.only(key)
+        })
     }
 
     private fun computeLayout(): Layout {
@@ -161,7 +168,11 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
 
     companion object {
         private const val ELLIPSIS = "\u2026"
-        private const val FILTER_HINT = "Click to show only this marker, Shift+click to add or remove it"
+        private val FILTER_HINTS = listOf(
+            "Click to show only this marker",
+            "${if (SystemInfo.isMac) "Cmd" else "Ctrl"}+click to add or remove it",
+            "Shift+click to show the range from the last clicked marker",
+        )
         private const val SIDE_PADDING = 6
         private const val TOP_PADDING = 4
         private const val ROW_GAP = 2

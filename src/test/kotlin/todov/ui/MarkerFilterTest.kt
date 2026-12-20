@@ -6,32 +6,48 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkerFilterTest {
-    private fun filter(vararg keys: String) = MarkerFilter(keys.toSet())
+    private val order = listOf("P1", "P2", "P3", "P4", "P5")
+
+    private fun keys(vararg keys: String) = keys.toSet()
 
     @Test
     fun noKeysAcceptsAllMarkers() {
         assertTrue(MarkerFilter.ALL.accepts("P1"))
         assertFalse(MarkerFilter.ALL.isActive)
-        assertFalse(filter("P2").accepts("P1"))
+        assertFalse(MarkerFilter(keys("P2")).accepts("P1"))
     }
 
     @Test
     fun onlyReplacesTheKeys() {
-        assertEquals(filter("P1"), filter("P2", "P3").only("P1"))
-        assertEquals(filter("P1"), filter("P1", "P2").only("P1"))
-        assertEquals(MarkerFilter.ALL, filter("P1").only("P1"))
+        assertEquals(MarkerFilter(keys("P1"), "P1"), MarkerFilter(keys("P2", "P3")).only("P1"))
+        assertEquals(keys("P1"), MarkerFilter(keys("P1", "P2")).only("P1").keys)
+        assertEquals(MarkerFilter(emptySet(), "P1"), MarkerFilter(keys("P1")).only("P1"))
     }
 
     @Test
     fun toggleAddsAndRemovesOneKey() {
-        assertEquals(filter("P1", "P2"), filter("P1").toggle("P2"))
-        assertEquals(filter("P2"), filter("P1", "P2").toggle("P1"))
-        assertEquals(MarkerFilter.ALL, filter("P1").toggle("P1"))
-        assertEquals(filter("P1"), MarkerFilter.ALL.toggle("P1"))
+        assertEquals(MarkerFilter(keys("P1", "P2"), "P2"), MarkerFilter(keys("P1")).toggle("P2"))
+        assertEquals(keys("P2"), MarkerFilter(keys("P1", "P2")).toggle("P1").keys)
+        assertFalse(MarkerFilter(keys("P1")).toggle("P1").isActive)
+        assertEquals(keys("P1"), MarkerFilter.ALL.toggle("P1").keys)
+    }
+
+    @Test
+    fun rangeSelectsFromTheAnchorInBothDirections() {
+        val anchored = MarkerFilter.ALL.only("P2")
+        assertEquals(MarkerFilter(keys("P2", "P3", "P4"), "P2"), anchored.range("P4", order))
+        assertEquals(MarkerFilter(keys("P1", "P2"), "P2"), anchored.range("P4", order).range("P1", order))
+    }
+
+    @Test
+    fun rangeWithoutAnAnchorActsAsOnly() {
+        assertEquals(MarkerFilter(keys("P3"), "P3"), MarkerFilter.ALL.range("P3", order))
+        assertEquals(MarkerFilter(keys("P3"), "P3"), MarkerFilter(keys("P1"), "gone").range("P3", order))
     }
 
     @Test
     fun retainDropsMissingMarkers() {
-        assertEquals(filter("P2"), filter("P1", "P2").retain(listOf("P2", "P3")))
+        assertEquals(MarkerFilter(keys("P2")), MarkerFilter(keys("P1", "P2"), "P1").retain(listOf("P2", "P3")))
+        assertEquals(MarkerFilter(keys("P2"), "P2"), MarkerFilter(keys("P1", "P2"), "P2").retain(listOf("P2")))
     }
 }

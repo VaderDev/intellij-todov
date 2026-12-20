@@ -64,7 +64,7 @@ internal class SelectInProjectViewAction : EntryAction("Select in Project View",
 /** Makes the marker of the selected entry the only filter marker. */
 internal class ShowOnlyMarkerAction(private val setFilter: (MarkerFilter) -> Unit) :
     EntryAction("Show Only This Marker", "Hide the items of the other markers") {
-    override fun perform(project: Project, entry: TodoEntry) = setFilter(MarkerFilter(setOf(entry.markerKey)))
+    override fun perform(project: Project, entry: TodoEntry) = setFilter(MarkerFilter(setOf(entry.markerKey), entry.markerKey))
 }
 
 internal class ShowAllMarkersAction(private val isFiltered: () -> Boolean, private val setFilter: (MarkerFilter) -> Unit) :
