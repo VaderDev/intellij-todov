@@ -118,7 +118,8 @@ enum class TodoVColumn(
     /** Preferred width before the IDE zoom. 0 for the Prio column, which gets the width of its widest label. */
     val preferredWidth: Int,
 ) {
-    // No header text on purpose: the column is only as wide as the badge and the widest label.
+    // No header title on purpose: the column is only as wide as the badge and the widest label.
+    // A filter of several markers puts its item count in the header.
     PRIO("", "Prio", hideable = false, preferredWidth = 0),
     TEXT("Text", hideable = false, preferredWidth = 600),
     LOCATION("Location", preferredWidth = 200),

@@ -42,11 +42,14 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.AbstractAction
 import javax.swing.JComponent
+import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
+import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 import javax.swing.Timer
+import javax.swing.table.TableCellRenderer
 
 /**
  * Content of the TODO V tool window: the table of TODO items. The list actions sit in the title bar.
@@ -124,6 +127,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         tableColumns.forEach { (column, tableColumn) ->
             if (column.preferredWidth > 0) tableColumn.preferredWidth = JBUI.scale(column.preferredWidth)
         }
+        installPrioHeaderRenderer()
         updatePrioColumnWidth()
         updateColumnVisibility()
         PopupHandler.installPopupMenu(table.tableHeader, createColumnActions(), HEADER_POPUP_PLACE)
@@ -261,13 +265,28 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         countBar.font = TodoVCellRenderer.prioFont(table)
         countBar.setCounts(counts)
         countBar.filter = filter
+        tableColumns.getValue(TodoVColumn.PRIO).headerValue = if (filter.keys.size > 1) entries.size.toString() else ""
+        table.tableHeader.repaint()
         updatePrioColumnWidth()
     }
 
+    /** The Prio header is centered over the labels. */
+    private fun installPrioHeaderRenderer() {
+        // JBTableHeader's renderer sets the alignment on each call, so the shared label does not stay centered.
+        tableColumns.getValue(TodoVColumn.PRIO).headerRenderer = TableCellRenderer { table, value, selected, focused, row, column ->
+            table.tableHeader.defaultRenderer.getTableCellRendererComponent(table, value, selected, focused, row, column)
+                .apply { (this as? JLabel)?.horizontalAlignment = SwingConstants.CENTER }
+        }
+    }
+
+    /** Fits the widest label and the header text. */
     private fun updatePrioColumnWidth() {
         val settings = TodoVSettings.getInstance()
-        val width = TodoVCellRenderer.prioWidth(table, settings.markers, settings.prioStyle)
-        tableColumns.getValue(TodoVColumn.PRIO).apply {
+        val prioColumn = tableColumns.getValue(TodoVColumn.PRIO)
+        val viewIndex = table.convertColumnIndexToView(TodoVColumn.PRIO.ordinal)
+        val header = prioColumn.headerRenderer.getTableCellRendererComponent(table, prioColumn.headerValue, false, false, -1, viewIndex)
+        val width = maxOf(TodoVCellRenderer.prioWidth(table, settings.markers, settings.prioStyle), header.preferredSize.width)
+        prioColumn.apply {
             minWidth = width
             maxWidth = width
             preferredWidth = width
