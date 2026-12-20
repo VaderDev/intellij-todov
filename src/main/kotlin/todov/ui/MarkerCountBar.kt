@@ -23,7 +23,8 @@ import javax.swing.ToolTipManager
 /**
  * Vertical strip with the number of entries per marker in the marker colors, and the total under a line.
  * The numbers are centered, so they line up with the toolbar buttons above them.
- * When the counts do not fit, an ellipsis takes the place of the last count that fits.
+ * When the counts do not fit, the total stays at the bottom and covers the last counts, as a cell covers the overflow
+ * of the cell before it. The tooltip of the total lists the covered counts.
  * A click on a count shows only its marker, or all markers when it is the only filter marker. Ctrl+click (Cmd+click
  * on macOS) adds or removes the marker. Shift+click shows the markers from the last clicked one to the clicked one,
  * Ctrl+Shift+click adds them. A click on the total shows all markers.
@@ -42,15 +43,18 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
         val rowHeight: Int,
         /** Top of the first row. */
         val top: Int,
-        val visibleCounts: List<MarkerCount>,
-        val hiddenCounts: List<MarkerCount>,
+        /** Top of the total block: the gap, the line and the total. The block covers the counts under it. */
+        val coverTop: Int,
         val lineY: Int,
         val totalTop: Int,
     ) {
         fun rowTop(row: Int): Int = top + row * rowHeight
 
-        /** Row at [y]: a count index, [visibleCounts].size for the ellipsis, or -1. */
+        /** Row at [y], or -1 above the first row. A row index past the counts means no count. */
         fun rowAt(y: Int): Int = if (y < top) -1 else (y - top) / rowHeight
+
+        /** The total block covers the row, completely or in part. */
+        fun isCovered(row: Int): Boolean = rowTop(row) + rowHeight > coverTop
     }
 
     init {
@@ -73,7 +77,7 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
 
     override fun getPreferredSize(): Dimension {
         val metrics = getFontMetrics(font)
-        val texts = counts.map { it.count.toString() } + total.toString() + ELLIPSIS
+        val texts = counts.map { it.count.toString() } + total.toString()
         val width = texts.maxOf(metrics::stringWidth) + 2 * JBUI.scale(SIDE_PADDING) + insets.left + insets.right
         return Dimension(width, 0)
     }
@@ -86,18 +90,7 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
             UISettings.setupAntialiasing(g2)
             g2.font = font
             val layout = computeLayout()
-            layout.visibleCounts.forEachIndexed { row, count ->
-                val top = layout.rowTop(row)
-                if (count.markerKey in filter.keys) {
-                    g2.color = JBUI.CurrentTheme.ActionButton.pressedBackground()
-                    val inset = JBUI.scale(FILTER_INSET)
-                    g2.fillRoundRect(inset, top, width - insets.right - 2 * inset, layout.rowHeight, JBUI.scale(ARC), JBUI.scale(ARC))
-                }
-                drawCentered(g2, count.count.toString(), top, layout.rowHeight, colorOf(count))
-            }
-            if (layout.hiddenCounts.isNotEmpty()) {
-                drawCentered(g2, ELLIPSIS, layout.rowTop(layout.visibleCounts.size), layout.rowHeight, UIUtil.getContextHelpForeground())
-            }
+            paintCounts(g2.create(0, 0, width, layout.coverTop) as Graphics2D, layout)
             g2.color = JBColor.border()
             val padding = JBUI.scale(SIDE_PADDING)
             g2.drawLine(insets.left + padding, layout.lineY, width - insets.right - padding, layout.lineY)
@@ -107,15 +100,32 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
         }
     }
 
+    /** Paints the counts into [g], which clips them at the total block. Disposes [g]. */
+    private fun paintCounts(g: Graphics2D, layout: Layout) {
+        try {
+            counts.forEachIndexed { row, count ->
+                val top = layout.rowTop(row)
+                if (top >= layout.coverTop) return
+                if (count.markerKey in filter.keys) {
+                    g.color = JBUI.CurrentTheme.ActionButton.pressedBackground()
+                    val inset = JBUI.scale(FILTER_INSET)
+                    g.fillRoundRect(inset, top, width - insets.right - 2 * inset, layout.rowHeight, JBUI.scale(ARC), JBUI.scale(ARC))
+                }
+                drawCentered(g, count.count.toString(), top, layout.rowHeight, colorOf(count))
+            }
+        } finally {
+            g.dispose()
+        }
+    }
+
     override fun getToolTipText(event: MouseEvent): String? {
         val layout = computeLayout()
-        if (event.y >= layout.lineY) return tooltip(listOf("Total: ${items(total)}"), listOf("Click to show all markers"))
-        val row = layout.rowAt(event.y)
-        return when {
-            row in layout.visibleCounts.indices -> tooltip(listOf(describe(layout.visibleCounts[row])), FILTER_HINTS)
-            row == layout.visibleCounts.size && layout.hiddenCounts.isNotEmpty() -> tooltip(layout.hiddenCounts.map(::describe), emptyList())
-            else -> null
+        if (event.y >= layout.coverTop) {
+            val covered = counts.filterIndexed { row, _ -> layout.isCovered(row) }.map(::describe)
+            return tooltip(listOf("Total: ${items(total)}") + covered, listOf("Click to show all markers"))
         }
+        val count = counts.getOrNull(layout.rowAt(event.y)) ?: return null
+        return tooltip(listOf(describe(count)), FILTER_HINTS)
     }
 
     /** [lines] in the label color, then [hints] in the context help color. */
@@ -127,11 +137,11 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
 
     private fun onClick(event: MouseEvent) {
         val layout = computeLayout()
-        if (event.y >= layout.lineY) {
+        if (event.y >= layout.coverTop) {
             onFilterChange(MarkerFilter.ALL)
             return
         }
-        val key = layout.visibleCounts.getOrNull(layout.rowAt(event.y))?.markerKey ?: return
+        val key = counts.getOrNull(layout.rowAt(event.y))?.markerKey ?: return
         val add = if (SystemInfo.isMac) event.isMetaDown else event.isControlDown
         onFilterChange(when {
             event.isShiftDown -> filter.range(key, counts.map { it.markerKey }, add)
@@ -146,11 +156,9 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
         val top = insets.top + JBUI.scale(TOP_PADDING)
         val lineGap = JBUI.scale(LINE_GAP)
         val totalBlock = 2 * lineGap + 1 + rowHeight
-        val capacity = (height - insets.bottom - top - totalBlock) / rowHeight
-        val visible = visibleCountRows(counts.size, capacity)
-        val rowsHeight = if (visible < counts.size) (visible + 1) * rowHeight else visible * rowHeight
-        val lineY = top + rowsHeight + lineGap
-        return Layout(rowHeight, top, counts.take(visible), counts.drop(visible), lineY, lineY + 1 + lineGap)
+        val coverTop = minOf(top + counts.size * rowHeight, height - insets.bottom - totalBlock)
+        val lineY = coverTop + lineGap
+        return Layout(rowHeight, top, coverTop, lineY, lineY + 1 + lineGap)
     }
 
     private fun drawCentered(g: Graphics2D, text: String, top: Int, rowHeight: Int, color: Color) {
@@ -168,7 +176,6 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
     private fun items(count: Int): String = if (count == 1) "1 item" else "$count items"
 
     companion object {
-        private const val ELLIPSIS = "\u2026"
         private val ADD_KEY = if (SystemInfo.isMac) "Cmd" else "Ctrl"
         private val FILTER_HINTS = listOf(
             "Click to show only this marker",
@@ -182,15 +189,5 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
         private const val LINE_GAP = 3
         private const val FILTER_INSET = 2
         private const val ARC = 6
-
-        /**
-         * Number of count rows that fit [capacity] rows. When [countRows] do not all fit, the ellipsis takes one row:
-         * `visibleCountRows(5, 3) -> 2`.
-         */
-        fun visibleCountRows(countRows: Int, capacity: Int): Int = when {
-            countRows <= capacity -> countRows
-            capacity <= 1 -> 0
-            else -> capacity - 1
-        }
     }
 }
