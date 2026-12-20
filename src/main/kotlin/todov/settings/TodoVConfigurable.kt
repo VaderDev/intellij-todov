@@ -53,8 +53,10 @@ class TodoVConfigurable : Configurable {
         ColorColumn("Dark theme", MarkerSpec::darkColor),
     )
     private var table: TableView<MarkerSpec>? = null
-    private val gradientOpacitySpinner =
-        JBIntSpinner(TodoVSettings.DEFAULT_GRADIENT_OPACITY, 0, TodoVSettings.MAX_GRADIENT_OPACITY)
+    private val gradientOpacitySpinner = JBIntSpinner(TodoVSettings.DEFAULT_GRADIENT_OPACITY, 0, TodoVSettings.MAX_PERCENT)
+    private val gradientSizeSpinner = JBIntSpinner(TodoVSettings.DEFAULT_GRADIENT_SIZE, 0, TodoVSettings.MAX_PERCENT).apply {
+        toolTipText = "Length of the gradient in percent of the Prio column width"
+    }
     private val prioStyleCombo = ComboBox(PrioStyle.entries.toTypedArray()).apply {
         renderer = object : SimpleListCellRenderer<PrioStyle>() {
             override fun customize(list: JList<out PrioStyle>, value: PrioStyle?, index: Int, selected: Boolean, hasFocus: Boolean) {
@@ -79,10 +81,10 @@ class TodoVConfigurable : Configurable {
             override fun canCreateElement() = true
         })
             .setRemoveActionUpdater { table.selectedObjects.none { it.kind == MarkerKind.CONFLICT } }
-            .addExtraAction(object : DumbAwareAction("Reset to Defaults", null, AllIcons.General.Reset) {
+            .addExtraAction(object : DumbAwareAction("Reset to Defaults", "Restore the default markers and Prio colors", AllIcons.General.Reset) {
                 override fun actionPerformed(e: AnActionEvent) {
                     TableUtil.stopEditing(table)
-                    setItems(MarkerSpec.defaults())
+                    setValues(TodoVSettings.State())
                 }
             })
         return panel {
@@ -91,9 +93,11 @@ class TodoVConfigurable : Configurable {
             }.resizableRow()
             row("Prio colors:") {
                 cell(prioStyleCombo)
-                // Hidden, the spinner keeps its value, and apply() stores it with every style.
+                // Hidden, the spinners keep their values, and apply() stores them with every style.
                 val gradient = prioStyleCombo.selectedValueIs(PrioStyle.GRADIENT)
                 cell(gradientOpacitySpinner).label("Opacity:").gap(RightGap.SMALL).visibleIf(gradient)
+                label("%").visibleIf(gradient)
+                cell(gradientSizeSpinner).label("Size:").gap(RightGap.SMALL).visibleIf(gradient)
                 label("%").visibleIf(gradient)
             }
             row {
@@ -109,7 +113,8 @@ class TodoVConfigurable : Configurable {
         val settings = TodoVSettings.getInstance()
         return model.items != settings.markers ||
             selectedPrioStyle() != settings.prioStyle ||
-            gradientOpacitySpinner.number != settings.gradientOpacity
+            gradientOpacitySpinner.number != settings.gradientOpacity ||
+            gradientSizeSpinner.number != settings.gradientSize
     }
 
     private fun selectedPrioStyle(): PrioStyle = prioStyleCombo.selectedItem as PrioStyle
@@ -126,21 +131,24 @@ class TodoVConfigurable : Configurable {
         TodoVSettings.getInstance().markers = items
         TodoVSettings.getInstance().prioStyle = selectedPrioStyle()
         TodoVSettings.getInstance().gradientOpacity = gradientOpacitySpinner.number
+        TodoVSettings.getInstance().gradientSize = gradientSizeSpinner.number
     }
 
     override fun reset() {
         registeredPatterns = TodoConfiguration.getInstance().todoPatterns
-        setItems(TodoVSettings.getInstance().markers)
-        prioStyleCombo.selectedItem = TodoVSettings.getInstance().prioStyle
-        gradientOpacitySpinner.number = TodoVSettings.getInstance().gradientOpacity
+        setValues(TodoVSettings.getInstance().state)
+    }
+
+    /** Shows [state] in the page. The marker rows are copies, so editing them leaves [state] unchanged. */
+    private fun setValues(state: TodoVSettings.State) {
+        model.items = TodoVSettings.normalize(state.markers).toMutableList()
+        prioStyleCombo.selectedItem = state.prioStyle
+        gradientOpacitySpinner.number = state.gradientOpacity
+        gradientSizeSpinner.number = state.gradientSize
     }
 
     override fun disposeUIResources() {
         table = null
-    }
-
-    private fun setItems(markers: List<MarkerSpec>) {
-        model.items = markers.mapTo(mutableListOf()) { it.copy() }
     }
 
     private fun rowItem(table: JTable, row: Int): MarkerSpec = model.getItem(table.convertRowIndexToModel(row))

@@ -10,6 +10,7 @@ import com.intellij.util.messages.Topic
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 import todov.model.PrioStyle
+import kotlin.reflect.KMutableProperty0
 
 /** Application-wide marker order and Prio appearance. Publishes [TOPIC] after a change. */
 @Service(Service.Level.APP)
@@ -21,6 +22,9 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
 
         /** Opacity of the marker color at the start of the Prio gradient, in percent. */
         var gradientOpacity: Int = DEFAULT_GRADIENT_OPACITY
+
+        /** Length of the Prio gradient, in percent of the Prio column width. */
+        var gradientSize: Int = DEFAULT_GRADIENT_SIZE
     }
 
     private var state = State()
@@ -37,21 +41,17 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
 
     var prioStyle: PrioStyle
         get() = state.prioStyle
-        set(value) {
-            if (value == state.prioStyle) return
-            state.prioStyle = value
-            publisher().prioAppearanceChanged()
-        }
+        set(value) = setAppearance(state::prioStyle, value)
 
-    /** In percent. The setter clamps it to 0..[MAX_GRADIENT_OPACITY]. */
+    /** In percent. The setter clamps it to 0..[MAX_PERCENT]. */
     var gradientOpacity: Int
         get() = state.gradientOpacity
-        set(value) {
-            val clamped = value.coerceIn(0, MAX_GRADIENT_OPACITY)
-            if (clamped == state.gradientOpacity) return
-            state.gradientOpacity = clamped
-            publisher().prioAppearanceChanged()
-        }
+        set(value) = setAppearance(state::gradientOpacity, value.coerceIn(0, MAX_PERCENT))
+
+    /** In percent of the Prio column width. The setter clamps it to 0..[MAX_PERCENT]. */
+    var gradientSize: Int
+        get() = state.gradientSize
+        set(value) = setAppearance(state::gradientSize, value.coerceIn(0, MAX_PERCENT))
 
     override fun getState(): State = state
 
@@ -59,6 +59,13 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
         replaceMarkers(state.markers)
         prioStyle = state.prioStyle
         gradientOpacity = state.gradientOpacity
+        gradientSize = state.gradientSize
+    }
+
+    private fun <T> setAppearance(property: KMutableProperty0<T>, value: T) {
+        if (property.get() == value) return
+        property.set(value)
+        publisher().prioAppearanceChanged()
     }
 
     private fun replaceMarkers(value: List<MarkerSpec>) {
@@ -77,7 +84,8 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
         fun getInstance(): TodoVSettings = service()
 
         const val DEFAULT_GRADIENT_OPACITY: Int = 50
-        const val MAX_GRADIENT_OPACITY: Int = 100
+        const val DEFAULT_GRADIENT_SIZE: Int = 100
+        const val MAX_PERCENT: Int = 100
 
         /** Color of a marker without a stored color and without a default marker of the same kind and pattern. */
         private const val FALLBACK_COLOR = 0x808080
@@ -125,6 +133,6 @@ class TodoVSettings : PersistentStateComponent<TodoVSettings.State> {
 interface TodoVSettingsListener {
     fun markersChanged() {}
 
-    /** The Prio style or the gradient opacity changed. */
+    /** The Prio style, the gradient opacity or the gradient size changed. */
     fun prioAppearanceChanged() {}
 }

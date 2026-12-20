@@ -16,6 +16,7 @@ class TodoVSettingsTest : BasePlatformTestCase() {
         settings.markers = MarkerSpec.defaults()
         settings.prioStyle = PrioStyle.TEXT
         settings.gradientOpacity = TodoVSettings.DEFAULT_GRADIENT_OPACITY
+        settings.gradientSize = TodoVSettings.DEFAULT_GRADIENT_SIZE
         ApplicationManager.getApplication().messageBus.connect(testRootDisposable)
             .subscribe(TodoVSettings.TOPIC, object : TodoVSettingsListener {
                 override fun markersChanged() {
@@ -33,6 +34,8 @@ class TodoVSettingsTest : BasePlatformTestCase() {
             settings.markers = MarkerSpec.defaults()
             settings.prioStyle = PrioStyle.TEXT
             settings.gradientOpacity = TodoVSettings.DEFAULT_GRADIENT_OPACITY
+            settings.gradientSize = TodoVSettings.DEFAULT_GRADIENT_SIZE
+        settings.gradientSize = TodoVSettings.DEFAULT_GRADIENT_SIZE
         } catch (e: Throwable) {
             addSuppressedException(e)
         } finally {
@@ -85,5 +88,22 @@ class TodoVSettingsTest : BasePlatformTestCase() {
         settings.gradientOpacity = -5
         assertEquals(0, settings.gradientOpacity)
         assertEquals(2, appearanceNotifications)
+    }
+
+    fun `test gradient size clamps to percent, publishes once per change and loads`() {
+        settings.gradientSize = 40
+        settings.gradientSize = 40
+        assertEquals(1, appearanceNotifications)
+        settings.gradientSize = 250
+        assertEquals(100, settings.gradientSize)
+
+        settings.loadState(TodoVSettings.State().apply { gradientSize = 70 })
+        assertEquals(70, settings.gradientSize)
+    }
+
+    fun `test defaults are fifty percent opacity and full size`() {
+        val defaults = TodoVSettings.State()
+        assertEquals(50, defaults.gradientOpacity)
+        assertEquals(100, defaults.gradientSize)
     }
 }

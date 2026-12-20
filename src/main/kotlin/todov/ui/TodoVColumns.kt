@@ -31,6 +31,7 @@ import java.awt.Graphics2D
 import javax.swing.JTable
 import javax.swing.SwingConstants
 import javax.swing.table.TableColumn
+import kotlin.math.roundToInt
 
 /** Cell texts of the TODO V table. */
 object CellText {
@@ -161,6 +162,9 @@ class TodoVCellRenderer(
     /** Start color of the Prio gradient for the cell being painted. null paints the plain background. */
     private var gradientTint: Color? = null
 
+    /** Length of the Prio gradient as a fraction of the cell width. */
+    private var gradientLength = 1.0
+
     override fun customizeCellRenderer(table: JTable, value: Any?, selected: Boolean, hasFocus: Boolean, row: Int, col: Int) {
         gradientTint = null
         val entry = value as? TodoEntry ?: return
@@ -222,6 +226,7 @@ class TodoVCellRenderer(
         when (settings.prioStyle) {
             PrioStyle.GRADIENT -> {
                 gradientTint = ColorUtil.withAlpha(color, settings.gradientOpacity / PERCENT)
+                gradientLength = settings.gradientSize / PERCENT
                 append(label, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
             }
             PrioStyle.TEXT -> append(label, SimpleTextAttributes(SimpleTextAttributes.STYLE_BOLD, color))
@@ -236,10 +241,13 @@ class TodoVCellRenderer(
     override fun paintBackground(g: Graphics2D, x: Int, width: Int, height: Int) {
         super.paintBackground(g, x, width, height)
         val tint = gradientTint ?: return
+        val length = (width * gradientLength).toFloat()
+        // A zero length would give GradientPaint two equal points.
+        if (length < 1f) return
         val g2 = g.create() as Graphics2D
         try {
-            g2.paint = GradientPaint(x.toFloat(), 0f, tint, (x + width).toFloat(), 0f, ColorUtil.withAlpha(tint, 0.0))
-            g2.fillRect(x, 0, width, height)
+            g2.paint = GradientPaint(x.toFloat(), 0f, tint, x + length, 0f, ColorUtil.withAlpha(tint, 0.0))
+            g2.fillRect(x, 0, length.roundToInt(), height)
         } finally {
             g2.dispose()
         }
