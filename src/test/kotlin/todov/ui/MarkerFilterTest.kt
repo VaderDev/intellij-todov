@@ -40,6 +40,19 @@ class MarkerFilterTest {
     }
 
     @Test
+    fun addedRangeKeepsTheOtherKeys() {
+        val anchored = MarkerFilter.ALL.only("P4").toggle("P1")
+        assertEquals(MarkerFilter(keys("P1", "P4"), "P1"), anchored)
+        assertEquals(MarkerFilter(keys("P1", "P2", "P4"), "P1"), anchored.range("P2", order, add = true))
+        assertEquals(MarkerFilter(keys("P1", "P2"), "P1"), anchored.range("P2", order))
+    }
+
+    @Test
+    fun addedRangeWithoutAnAnchorAddsTheKey() {
+        assertEquals(MarkerFilter(keys("P1", "P3"), "P3"), MarkerFilter(keys("P1")).range("P3", order, add = true))
+    }
+
+    @Test
     fun rangeWithoutAnAnchorActsAsOnly() {
         assertEquals(MarkerFilter(keys("P3"), "P3"), MarkerFilter.ALL.range("P3", order))
         assertEquals(MarkerFilter(keys("P3"), "P3"), MarkerFilter(keys("P1"), "gone").range("P3", order))

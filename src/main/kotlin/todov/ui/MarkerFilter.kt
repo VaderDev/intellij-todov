@@ -17,13 +17,15 @@ data class MarkerFilter(val keys: Set<String> = emptySet(), val anchor: String? 
 
     /**
      * Shows the markers of [order] from [anchor] to [markerKey], both included, and keeps the anchor:
-     * anchor P1, `range(P3, [P1, P2, P3, P4]) -> {P1, P2, P3}`. Without an anchor in [order], acts as [only].
+     * anchor P1, `range(P3, [P1, P2, P3, P4]) -> {P1, P2, P3}`. [add] adds them to the filter markers instead.
+     * Without an anchor in [order], acts as [only], or with [add] adds [markerKey] and makes it the anchor.
      */
-    fun range(markerKey: String, order: List<String>): MarkerFilter {
+    fun range(markerKey: String, order: List<String>, add: Boolean = false): MarkerFilter {
         val from = order.indexOf(anchor)
         val to = order.indexOf(markerKey)
-        if (from < 0 || to < 0) return only(markerKey)
-        return MarkerFilter(order.subList(minOf(from, to), maxOf(from, to) + 1).toSet(), anchor)
+        if (from < 0 || to < 0) return if (add) MarkerFilter(keys + markerKey, markerKey) else only(markerKey)
+        val span = order.subList(minOf(from, to), maxOf(from, to) + 1)
+        return MarkerFilter(if (add) keys + span else span.toSet(), anchor)
     }
 
     /** Keeps only the filter markers and the anchor in [markerKeys]: `{P1, P2}.retain([P2, P3]) -> {P2}`. */

@@ -25,8 +25,8 @@ import javax.swing.ToolTipManager
  * The numbers are centered, so they line up with the toolbar buttons above them.
  * When the counts do not fit, an ellipsis takes the place of the last count that fits.
  * A click on a count shows only its marker, or all markers when it is the only filter marker. Ctrl+click (Cmd+click
- * on macOS) adds or removes the marker. Shift+click shows the markers from the last clicked one to the clicked one.
- * A click on the total shows all markers.
+ * on macOS) adds or removes the marker. Shift+click shows the markers from the last clicked one to the clicked one,
+ * Ctrl+Shift+click adds them. A click on the total shows all markers.
  */
 internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit) : JComponent() {
     private var counts: List<MarkerCount> = emptyList()
@@ -132,9 +132,10 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
             return
         }
         val key = layout.visibleCounts.getOrNull(layout.rowAt(event.y))?.markerKey ?: return
+        val add = if (SystemInfo.isMac) event.isMetaDown else event.isControlDown
         onFilterChange(when {
-            event.isShiftDown -> filter.range(key, counts.map { it.markerKey })
-            if (SystemInfo.isMac) event.isMetaDown else event.isControlDown -> filter.toggle(key)
+            event.isShiftDown -> filter.range(key, counts.map { it.markerKey }, add)
+            add -> filter.toggle(key)
             else -> filter.only(key)
         })
     }
@@ -168,10 +169,12 @@ internal class MarkerCountBar(private val onFilterChange: (MarkerFilter) -> Unit
 
     companion object {
         private const val ELLIPSIS = "\u2026"
+        private val ADD_KEY = if (SystemInfo.isMac) "Cmd" else "Ctrl"
         private val FILTER_HINTS = listOf(
             "Click to show only this marker",
-            "${if (SystemInfo.isMac) "Cmd" else "Ctrl"}+click to add or remove it",
+            "$ADD_KEY+click to add or remove it",
             "Shift+click to show the range from the last clicked marker",
+            "$ADD_KEY+Shift+click to add that range",
         )
         private const val SIDE_PADDING = 6
         private const val TOP_PADDING = 4
