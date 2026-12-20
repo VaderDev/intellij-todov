@@ -2,6 +2,8 @@ package todov.ui
 
 import com.intellij.ide.util.scopeChooser.ScopeChooserCombo
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
@@ -28,11 +30,13 @@ import todov.vcs.LineChangeService
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
 import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.AbstractAction
 import javax.swing.JComponent
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
+import javax.swing.SwingUtilities
 import javax.swing.Timer
 
 /** Content of the TODO V tool window: the table of TODO items, with its actions in the title bar. */
@@ -93,11 +97,8 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         }
         updatePrioColumnWidth()
         updateColumnVisibility()
-        PopupHandler.installPopupMenu(
-            table.tableHeader,
-            columnActions(viewState, ::updateColumnVisibility, table::repaint),
-            HEADER_POPUP_PLACE,
-        )
+        PopupHandler.installPopupMenu(table.tableHeader, createColumnActions(), HEADER_POPUP_PLACE)
+        installContextMenu()
 
         TableSpeedSearch.installOn(table, PairFunction<Any?, Cell, String?> { value, cell ->
             if (table.convertColumnIndexToModel(cell.column) == TodoVColumn.TEXT.ordinal) (value as? TodoEntry)?.text else null
@@ -112,6 +113,32 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         table.actionMap.put(OPEN_ACTION_KEY, object : AbstractAction() {
             override fun actionPerformed(event: ActionEvent) = openSelected()
         })
+    }
+
+    private fun createColumnActions() = columnActions(viewState, ::updateColumnVisibility, table::repaint)
+
+    private fun installContextMenu() {
+        // Swing selects a row on a left click only. The menu acts on the selection, so a right click selects too.
+        // This listener runs before the popup handler, because Swing calls mouse listeners in the order they were added.
+        table.addMouseListener(object : MouseAdapter() {
+            override fun mousePressed(event: MouseEvent) {
+                if (!SwingUtilities.isRightMouseButton(event)) return
+                val row = table.rowAtPoint(event.point)
+                if (row >= 0) table.selectionModel.setSelectionInterval(row, row)
+            }
+        })
+        val viewActions = listOf(createColumnActions(), Separator.create(), RefreshTodoVAction(service))
+        PopupHandler.installPopupMenu(table, entryContextActions(viewActions), CONTEXT_POPUP_PLACE)
+    }
+
+    override fun uiDataSnapshot(sink: DataSink) {
+        super.uiDataSnapshot(sink)
+        val entry = selectedEntry() ?: return
+        sink.set(TODO_ENTRY, entry)
+        if (!entry.file.isValid) return
+        sink.set(CommonDataKeys.VIRTUAL_FILE, entry.file)
+        sink.set(CommonDataKeys.VIRTUAL_FILE_ARRAY, arrayOf(entry.file))
+        sink.set(CommonDataKeys.NAVIGATABLE, OpenFileDescriptor(project, entry.file, entry.offset))
     }
 
     /**
@@ -192,6 +219,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     companion object {
         private const val OPEN_ACTION_KEY = "todov.openSelected"
         private const val HEADER_POPUP_PLACE = "TodoVHeaderPopup"
+        private const val CONTEXT_POPUP_PLACE = "TodoVPopup"
         private const val RELATIVE_TIME_REPAINT_MILLIS = 60_000
     }
 }

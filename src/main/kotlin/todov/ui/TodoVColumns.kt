@@ -7,6 +7,7 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.ColoredTableCellRenderer
 import com.intellij.ui.JBColor
@@ -149,6 +150,10 @@ enum class TodoVColumn(
     }
 }
 
+/** Path of [file] relative to the project directory, or the full path for a file outside it. */
+internal fun relativePath(project: Project, file: VirtualFile): String =
+    project.guessProjectDir()?.let { VfsUtilCore.getRelativePath(file, it) } ?: file.presentableUrl
+
 /** Renders one [TodoVColumn]. */
 class TodoVCellRenderer(
     private val project: Project,
@@ -167,7 +172,7 @@ class TodoVCellRenderer(
             TodoVColumn.TEXT -> append(entry.text)
             TodoVColumn.LOCATION -> {
                 icon = FileTypeRegistry.getInstance().getFileTypeByFileName(entry.file.nameSequence).icon
-                val location = CellText.location(relativePath(entry), entry.line)
+                val location = CellText.location(relativePath(project, entry.file), entry.line)
                 val available = table.columnModel.getColumn(col).width - insets.left - insets.right - ipad.left - ipad.right -
                     (icon?.iconWidth ?: 0) - iconTextGap
                 append(CellText.fitStart(location, available, getFontMetrics(font)::stringWidth))
@@ -241,11 +246,6 @@ class TodoVCellRenderer(
         } finally {
             g2.dispose()
         }
-    }
-
-    private fun relativePath(entry: TodoEntry): String {
-        val projectDir = project.guessProjectDir()
-        return projectDir?.let { VfsUtilCore.getRelativePath(entry.file, it) } ?: entry.file.presentableUrl
     }
 
     companion object {
