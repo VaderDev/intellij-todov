@@ -2,8 +2,6 @@ package todov.ui
 
 import com.intellij.ide.util.scopeChooser.ScopeChooserCombo
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
@@ -11,6 +9,7 @@ import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.ex.ToolWindowEx
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.psi.search.ProjectScope
 import com.intellij.ui.Cell
@@ -24,18 +23,16 @@ import todov.core.ProjectFilesScope
 import todov.model.TodoEntry
 import todov.settings.TodoVSettings
 import todov.vcs.EditTimeService
-import java.awt.BorderLayout
 import java.awt.event.ActionEvent
 import java.awt.event.ItemEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import javax.swing.AbstractAction
 import javax.swing.JComponent
-import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
 
-/** Content of the TODO V tool window: a toolbar and the table of TODO items. */
+/** Content of the TODO V tool window: the table of TODO items, with its actions in the title bar. */
 class TodoVPanel(private val project: Project, private val toolWindow: ToolWindow) :
     SimpleToolWindowPanel(true, true), Disposable {
     private val service = TodoListService.getInstance(project)
@@ -47,7 +44,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     init {
         Disposer.register(this, scopeCombo)
         setUpTable()
-        toolbar = createToolbar()
+        setUpTitleActions()
         setContent(ScrollPaneFactory.createScrollPane(table))
 
         service.addListener(object : TodoListService.Listener {
@@ -92,8 +89,13 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
         })
     }
 
-    private fun createToolbar(): JComponent {
-        val group = DefaultActionGroup(
+    /**
+     * The actions sit in the title bar, so the list gets the whole content area.
+     * Tab actions follow the title on the left and stay visible. Title actions sit on the right and can hide until hover.
+     */
+    private fun setUpTitleActions() {
+        val actions = arrayOf(
+            ScopeComboAction(scopeCombo),
             RefreshTodoVAction(service),
             Separator.create(),
             SecondarySortAction(viewState, service),
@@ -101,13 +103,8 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
             Separator.create(),
             OpenTodoVSettingsAction(project),
         )
-        val actionToolbar = ActionManager.getInstance().createActionToolbar(TOOLBAR_PLACE, group, true)
-        actionToolbar.targetComponent = this
-        return JPanel(BorderLayout()).apply {
-            border = JBUI.Borders.emptyLeft(SCOPE_COMBO_INSET)
-            add(scopeCombo, BorderLayout.WEST)
-            add(actionToolbar.component, BorderLayout.CENTER)
-        }
+        val toolWindowEx = toolWindow as? ToolWindowEx
+        if (toolWindowEx != null) toolWindowEx.setTabActions(*actions) else toolWindow.setTitleActions(actions.toList())
     }
 
     private fun setUpScopeCombo() {
@@ -164,9 +161,7 @@ class TodoVPanel(private val project: Project, private val toolWindow: ToolWindo
     }
 
     companion object {
-        private const val TOOLBAR_PLACE = "TodoV.Toolbar"
         private const val OPEN_ACTION_KEY = "todov.openSelected"
-        private const val SCOPE_COMBO_INSET = 4
         private const val TEXT_WIDTH = 600
         private const val LOCATION_WIDTH = 200
         private const val LAST_CHANGE_WIDTH = 140

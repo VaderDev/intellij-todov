@@ -1,13 +1,17 @@
 package todov.ui
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.util.scopeChooser.ScopeChooserCombo
 import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.ex.ComboBoxAction
+import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
@@ -15,6 +19,18 @@ import com.intellij.openapi.project.Project
 import todov.model.SecondarySort
 import todov.settings.TodoVConfigurable
 import javax.swing.JComponent
+
+/**
+ * Shows the scope chooser among the title actions. The toolbar asks for the component once per presentation,
+ * and a Swing component has one parent, so the action belongs to one toolbar only.
+ */
+internal class ScopeComboAction(private val combo: ScopeChooserCombo) : AnAction(), CustomComponentAction, DumbAware {
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+    override fun actionPerformed(e: AnActionEvent) {}
+
+    override fun createCustomComponent(presentation: Presentation, place: String): JComponent = combo
+}
 
 internal class RefreshTodoVAction(private val service: TodoListService) :
     DumbAwareAction("Refresh", "Search for TODO items and blame their lines again", AllIcons.Actions.Refresh) {
