@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.intellij.platform")
 }
 
-group = "todov"
+group = "com.github.vaderdev"
 version = "0.1.0"
 
 // scripts/sandbox-gradlew.sh sets it, so a host build in the same checkout keeps the default directory.
@@ -50,5 +50,10 @@ intellijPlatform {
         ides {
             recommended()
         }
+    }
+
+    // A token from https://plugins.jetbrains.com/author/me/tokens. The first upload goes through the Marketplace website.
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
     }
 }

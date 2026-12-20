@@ -1,12 +1,37 @@
-<idea-plugin>
-    <id>todov</id>
+<idea-plugin url="https://github.com/VaderDev/intellij-todov">
+    <!-- The Marketplace keys the plugin by this ID. Never change it. -->
+    <id>com.github.vaderdev.todov</id>
     <name>TODO V</name>
-    <vendor>TODO V</vendor>
+    <vendor url="https://github.com/VaderDev">VaderDev</vendor>
     <description><![CDATA[
-        <p>A TODO tool window that sorts items by a configurable marker order.</p>
-        <p>Git conflict markers come first. Inside each marker, items sort by file and line,
-        by the last VCS change of the line, or in a stable random order.</p>
+        <p>A TODO tool window that lists TODO items and Git conflict blocks in one flat list,
+        sorted by a priority order that you configure.</p>
+
+        <ul>
+            <li><b>Marker order</b>: Settings | Tools | TODO V sets the priority of each marker, such as
+            <code>!!!</code>, <code>TODO P1</code> or <code>TODO P2</code>. Git conflicts come first by default.</li>
+            <li><b>Secondary sort</b>: inside one marker, sort by file and line, by the last VCS change of the line
+            (newest or oldest first), or in a stable random order.</li>
+            <li><b>Git conflict blocks</b>: every <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> line is an entry, also in
+            files that are not source code.</li>
+            <li><b>Blame columns</b>: Last change, Author, Commit and Commit message, from VCS annotations.
+            Uncommitted edits show as uncommitted.</li>
+            <li><b>Prio colors</b>: one color per marker for light and for dark themes, shown as text, badge or gradient.</li>
+            <li><b>Count bar</b>: the number of entries per marker. Click a count to show only that marker.
+            Ctrl+click and Shift+click select several markers.</li>
+            <li><b>Scopes</b>: any IDE scope. Project Files skips files under excluded directories, such as fetched
+            third-party sources in a CMake build directory.</li>
+            <li><b>Navigation</b>: single-click navigation, speed search, and a context menu that copies the text, the
+            location or the revision, and shows the file history.</li>
+        </ul>
+
+        <p>Markers use the TODO patterns of Settings | Editor | TODO. The default <code>\btodo\b.*</code> pattern
+        finds <code>TODO P1</code> to <code>TODO P5</code>. Add a pattern such as <code>\!\!\!.*</code> for the other
+        default markers. Works in every IntelliJ-based IDE from 2025.1, and is made for CLion.</p>
     ]]></description>
+    <change-notes><![CDATA[
+        <p>First release.</p>
+    ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>
