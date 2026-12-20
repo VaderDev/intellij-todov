@@ -6,6 +6,7 @@ import com.intellij.openapi.vcs.annotate.LineAnnotationAspect
 import com.intellij.openapi.vcs.history.VcsRevisionNumber
 import com.intellij.util.diff.Diff
 import com.intellij.util.diff.FilesTooBigForDiffException
+import todov.model.Author
 import todov.model.LineChange
 
 /** Blame result of one file, indexed by the line of the document text that was blamed. */
@@ -57,6 +58,17 @@ internal sealed interface FileLineChanges {
             return IntArray(Diff.splitLines(documentText).size) { Diff.translateLine(change, it, false) }
         }
 
+        /**
+         * Reads the value of the author aspect. Git gives `Ann <ann@x.org>`, other VCSs can give a user name alone:
+         * `svnuser` -> Author("svnuser").
+         */
+        internal fun parseAuthor(text: String): Author {
+            val match = NAME_AND_EMAIL.matchEntire(text.trim()) ?: return Author(text.trim())
+            return Author(match.groupValues[1].trim(), match.groupValues[2].trim())
+        }
+
+        private val NAME_AND_EMAIL = Regex("(.*)<([^<>]*)>")
+
         /** Git blames lines that are not committed yet with the all-zero hash. */
         internal fun isNotCommitted(revision: VcsRevisionNumber): Boolean {
             val text = revision.asString()
@@ -78,6 +90,6 @@ private class CommitReader(private val annotation: FileAnnotation) {
         val date = annotation.getLineDate(line)
         if (revision == null || date == null || FileLineChanges.isNotCommitted(revision)) return LineChange.Uncommitted
         val id = revision.asString()
-        return commits.getOrPut(id) { LineChange.Committed(date.time, authors?.getValue(line).orEmpty().trim(), id, messages[id]) }
+        return commits.getOrPut(id) { LineChange.Committed(date.time, FileLineChanges.parseAuthor(authors?.getValue(line).orEmpty()), id, messages[id]) }
     }
 }

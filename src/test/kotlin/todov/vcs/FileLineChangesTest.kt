@@ -5,6 +5,7 @@ import com.intellij.openapi.vcs.annotate.LineAnnotationAspect
 import com.intellij.openapi.vcs.history.VcsFileRevision
 import com.intellij.openapi.vcs.history.VcsRevisionNumber
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import todov.model.Author
 import todov.model.LineChange
 import java.util.Date
 
@@ -31,26 +32,32 @@ class FileLineChangesTest : BasePlatformTestCase() {
         val annotation = FakeAnnotation(
             content = "one\r\ntwo\r\nthree\r\nfour\r\n",
             lines = listOf(
-                Line(Revision("aaa"), 1000L, "Ann"),
+                Line(Revision("aaa"), 1000L, "Ann <ann@x.org>"),
                 Line(Revision("000"), 2000L, "Not Committed Yet"),
                 Line(Revision("bbb"), 3000L, " Bob "),
-                Line(Revision("aaa"), 1000L, "Ann"),
+                Line(Revision("aaa"), 1000L, "Ann <ann@x.org>"),
             ),
             messages = mapOf("aaa" to "Fix the parser"),
         )
         val changes = FileLineChanges.fromAnnotation("inserted\none\ntwo\nthree\nfour\n", annotation)
 
         assertEquals(LineChange.Uncommitted, changes.at(0))
-        assertEquals(LineChange.Committed(1000L, "Ann", "aaa", "Fix the parser"), changes.at(1))
+        assertEquals(LineChange.Committed(1000L, Author("Ann", "ann@x.org"), "aaa", "Fix the parser"), changes.at(1))
         assertEquals(LineChange.Uncommitted, changes.at(2))
-        assertEquals(LineChange.Committed(3000L, "Bob", "bbb", null), changes.at(3))
+        assertEquals(LineChange.Committed(3000L, Author("Bob"), "bbb", null), changes.at(3))
         assertSame(changes.at(1), changes.at(4))
         assertEquals(LineChange.Unavailable, changes.at(99))
     }
 
     fun testFromAnnotationWithoutAuthorAspectLeavesAuthorEmpty() {
         val annotation = FakeAnnotation("one\n", listOf(Line(Revision("aaa"), 1000L, "Ann")), withAuthors = false)
-        assertEquals(LineChange.Committed(1000L, "", "aaa", null), FileLineChanges.fromAnnotation("one\n", annotation).at(0))
+        assertEquals(LineChange.Committed(1000L, Author(""), "aaa", null), FileLineChanges.fromAnnotation("one\n", annotation).at(0))
+    }
+
+    fun testParseAuthorSplitsNameAndEmail() {
+        assertEquals(Author("Ann Lee [annie]", "ann@x.org"), FileLineChanges.parseAuthor(" Ann Lee [annie] <ann@x.org> "))
+        assertEquals(Author("svnuser"), FileLineChanges.parseAuthor("svnuser"))
+        assertEquals(Author("", "ann@x.org"), FileLineChanges.parseAuthor("<ann@x.org>"))
     }
 
     private class Line(val revision: VcsRevisionNumber, val millis: Long, val author: String)

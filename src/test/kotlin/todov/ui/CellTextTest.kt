@@ -2,11 +2,12 @@ package todov.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import todov.model.Author
 import todov.model.LineChange
 import todov.model.MarkerKind
 import todov.model.MarkerSpec
 
-private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, "", "rev", null)
+private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, Author(""), "rev", null)
 
 private const val MINUTE = 60_000L
 private const val HOUR = 60 * MINUTE

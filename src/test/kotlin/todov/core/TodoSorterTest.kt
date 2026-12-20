@@ -5,12 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import todov.model.Author
 import todov.model.LineChange
 import todov.model.MarkerSpec
 import todov.model.SecondarySort
 import todov.model.TodoEntry
 
-private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, "", "rev", null)
+private fun committed(epochMillis: Long) = LineChange.Committed(epochMillis, Author(""), "rev", null)
 
 class TodoSorterTest {
     private val markers = MarkerSpec.defaults()

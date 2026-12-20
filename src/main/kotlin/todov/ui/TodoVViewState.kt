@@ -8,6 +8,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import todov.model.AuthorFormat
 import todov.model.SecondarySort
 import todov.model.TimeFormat
 import kotlin.random.Random
@@ -25,6 +26,7 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
         /** Names of the visible hideable columns, comma-separated. null shows [TodoVColumn.defaultVisible] columns. */
         var visibleColumns by string()
         var timeFormat by enum(TimeFormat.RELATIVE)
+        var authorFormat by enum(AuthorFormat.NAME)
 
         /** A single click or a keyboard selection opens the entry in the editor, without focus. */
         var singleClickNavigation by property(false)
@@ -48,6 +50,12 @@ class TodoVViewState : SimplePersistentStateComponent<TodoVViewState.State>(Stat
         get() = state.timeFormat
         set(value) {
             state.timeFormat = value
+        }
+
+    var authorFormat: AuthorFormat
+        get() = state.authorFormat
+        set(value) {
+            state.authorFormat = value
         }
 
     var singleClickNavigation: Boolean

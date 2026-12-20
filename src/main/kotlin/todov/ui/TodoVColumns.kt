@@ -179,7 +179,7 @@ class TodoVCellRenderer(
                 toolTipText = location
             }
             TodoVColumn.LAST_CHANGE -> appendCommitText(entry) { formatTime(it.epochMillis) }
-            TodoVColumn.AUTHOR -> appendCommitText(entry) { it.author }
+            TodoVColumn.AUTHOR -> appendCommitText(entry) { viewState.authorFormat.format(it.author) }
             TodoVColumn.COMMIT -> appendCommitText(entry) { CellText.shortRevision(it.revision) }
             TodoVColumn.COMMIT_MESSAGE -> appendCommitText(entry) { CellText.subject(it.message) }
         }
@@ -209,7 +209,7 @@ class TodoVCellRenderer(
         val html = HtmlBuilder()
             .append(HtmlChunk.text(CellText.shortRevision(change.revision)).bold())
             .append(" ")
-            .append(listOf(change.author, DateFormatUtil.formatDateTime(change.epochMillis)).filter { it.isNotEmpty() }.joinToString(", "))
+            .append(listOf(change.author.nameAndEmail, DateFormatUtil.formatDateTime(change.epochMillis)).filter { it.isNotEmpty() }.joinToString(", "))
         val message = change.message?.trim().orEmpty()
         if (message.isNotEmpty()) html.br().br().appendWithSeparators(HtmlChunk.br(), message.lines().map(HtmlChunk::text))
         return html.wrapWithHtmlBody().toString()

@@ -16,10 +16,12 @@ import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import todov.model.AuthorFormat
 import todov.model.SecondarySort
 import todov.model.TimeFormat
 import todov.settings.TodoVConfigurable
 import javax.swing.JComponent
+import kotlin.reflect.KMutableProperty0
 
 /**
  * Shows the scope chooser among the title actions. The toolbar asks for the component once per presentation,
@@ -51,19 +53,7 @@ internal class SecondarySortAction(
     }
 
     override fun createPopupActionGroup(button: JComponent, dataContext: DataContext): DefaultActionGroup =
-        DefaultActionGroup(SecondarySort.entries.map(::SelectSortAction))
-
-    private inner class SelectSortAction(private val sort: SecondarySort) : ToggleAction(sort.displayName), DumbAware {
-        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
-        override fun isSelected(e: AnActionEvent): Boolean = viewState.secondarySort == sort
-
-        override fun setSelected(e: AnActionEvent, state: Boolean) {
-            if (viewState.secondarySort == sort) return
-            viewState.secondarySort = sort
-            service.requestSort()
-        }
-    }
+        DefaultActionGroup(SecondarySort.entries.map { SelectOptionAction(it.displayName, it, viewState::secondarySort, service::requestSort) })
 }
 
 internal class ReshuffleAction(
@@ -99,29 +89,33 @@ internal class ToggleColumnAction(
     }
 }
 
-/** Selects the [TimeFormat] of the Last change column. [onChange] repaints the table. */
-internal class SelectTimeFormatAction(
-    private val format: TimeFormat,
-    private val viewState: TodoVViewState,
+/** Sets [property] to [value]. [onChange] runs after a change. */
+internal class SelectOptionAction<T>(
+    text: String,
+    private val value: T,
+    private val property: KMutableProperty0<T>,
     private val onChange: () -> Unit,
-) : ToggleAction(format.displayName), DumbAware {
+) : ToggleAction(text), DumbAware {
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
-    override fun isSelected(e: AnActionEvent): Boolean = viewState.timeFormat == format
+    override fun isSelected(e: AnActionEvent): Boolean = property.get() == value
 
     override fun setSelected(e: AnActionEvent, state: Boolean) {
-        viewState.timeFormat = format
+        if (property.get() == value) return
+        property.set(value)
         onChange()
     }
 }
 
-/** Column toggles and the time format, for the header menu and the Columns submenus. */
+/** Column toggles and the column formats, for the header menu and the Columns submenus. */
 internal fun columnActions(viewState: TodoVViewState, onColumnsChange: () -> Unit, onFormatChange: () -> Unit): DefaultActionGroup =
     DefaultActionGroup("Columns", true).apply {
         templatePresentation.icon = AllIcons.Actions.Show
         TodoVColumn.entries.filter { it.hideable }.forEach { add(ToggleColumnAction(it, viewState, onColumnsChange)) }
         addSeparator("Last Change Format")
-        TimeFormat.entries.forEach { add(SelectTimeFormatAction(it, viewState, onFormatChange)) }
+        TimeFormat.entries.forEach { add(SelectOptionAction(it.displayName, it, viewState::timeFormat, onFormatChange)) }
+        addSeparator("Author Format")
+        AuthorFormat.entries.forEach { add(SelectOptionAction(it.displayName, it, viewState::authorFormat, onFormatChange)) }
     }
 
 internal class OpenTodoVSettingsAction(private val project: Project) :

@@ -4,12 +4,12 @@ package todov.model
 sealed interface LineChange {
     /**
      * The line comes from a commit. Lines of one commit share one instance.
-     * [author] is empty when the VCS gives no author. [message] is null when the VCS gives no commit messages.
+     * [author] has an empty name when the VCS gives no author. [message] is null when the VCS gives no commit messages.
      */
     data class Committed(
         /** Author time of the commit. */
         val epochMillis: Long,
-        val author: String,
+        val author: Author,
         /** Revision id as the VCS prints it: the full commit hash for Git. */
         val revision: String,
         val message: String?,
